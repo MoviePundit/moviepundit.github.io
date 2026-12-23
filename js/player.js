@@ -83,6 +83,27 @@
     });
   }
 
+  const AD_SHIELD_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-presentation allow-encrypted-media';
+
+  function syncAdShieldBtn() {
+    const btn = el('adShieldToggleBtn');
+    if (!btn) return;
+    const enabled = window.MPConfig.getSettings().adShieldEnabled;
+    btn.textContent = enabled ? '🛡 Ad-Shield: ON' : '🛡 Ad-Shield: OFF';
+    btn.style.color = enabled ? 'var(--green)' : 'var(--ink-secondary)';
+    btn.setAttribute('aria-pressed', String(enabled));
+  }
+
+  function applyAdShield(iframe) {
+    const enabled = window.MPConfig.getSettings().adShieldEnabled;
+    if (enabled) {
+      iframe.setAttribute('sandbox', AD_SHIELD_SANDBOX);
+    } else {
+      iframe.removeAttribute('sandbox');
+    }
+    syncAdShieldBtn();
+  }
+
   function loadEmbed() {
     const provider = getActiveProvider();
     const startAt = getSavedStartAt(state.type, state.id, state.season, state.episode);
@@ -98,6 +119,9 @@
     const loader = el('playerLoader');
     const loaderText = el('playerLoaderText');
     const iframe = el('playerIframe');
+
+    // Apply sandbox before navigation so browser enforces popup/redirect blocking immediately
+    applyAdShield(iframe);
 
     loaderText.textContent = `Connecting to ${provider.name}…`;
     loader.classList.remove('hidden');
@@ -353,6 +377,19 @@
       } else {
         window.location.hash = '#/';
       }
+    });
+
+    syncAdShieldBtn();
+    el('adShieldToggleBtn')?.addEventListener('click', () => {
+      const next = !window.MPConfig.getSettings().adShieldEnabled;
+      window.MPConfig.saveSettings({ adShieldEnabled: next });
+      syncAdShieldBtn();
+      loadEmbed();
+      window.MPApp.toast(
+        next
+          ? 'Ad-Shield ON — popups & redirects blocked'
+          : 'Ad-Shield OFF — sandbox disabled for this player'
+      );
     });
 
     el('reloadPlayerBtn').addEventListener('click', () => {

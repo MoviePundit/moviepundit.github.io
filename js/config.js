@@ -137,6 +137,7 @@
       tmdbApiKey: (saved.tmdbApiKey || '').trim() || DEFAULT_TMDB_API_KEY,
       customTmdbApiKey: (saved.tmdbApiKey || '').trim(),
       customTmdbBaseUrl: (saved.tmdbBaseUrl || '').trim().replace(/\/+$/, ''),
+      adShieldEnabled: typeof saved.adShieldEnabled === 'boolean' ? saved.adShieldEnabled : true,
       defaultProviderId,
       providers,
     };
