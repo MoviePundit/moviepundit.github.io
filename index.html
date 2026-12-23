@@ -234,6 +234,7 @@
               <span class="server-current-note" id="serverCurrentNote"></span>
             </div>
             <div class="server-panel-controls">
+              <button class="btn btn-secondary btn-sm" id="adShieldToggleBtn" type="button" title="Blocks popup tabs, popunders, and top-page redirects via iframe sandbox">🛡 Ad-Shield: ON</button>
               <button class="btn btn-secondary btn-sm" id="reloadPlayerBtn" type="button">Reload</button>
               <button class="btn btn-primary btn-sm" id="nextServerBtn" type="button">Next Server →</button>
               <button class="btn btn-ghost btn-sm" id="copyEmbedBtn" type="button">Copy URL</button>
@@ -243,7 +244,7 @@
           <div class="server-chips" id="serverChips" role="tablist" aria-label="Streaming providers"></div>
 
           <p class="player-tip">
-            If a stream buffers or fails to load, switch servers above. For a cleaner remote-friendly experience with built-in ad &amp; popup blocking, consider using an ad-blocking browser or the MoviePundit Android TV app.
+            <strong>Ad-Shield ON</strong> blocks popup tabs, popunders, and redirects using browser iframe sandboxing. If a server complains about sandbox or won't start, toggle <strong>Ad-Shield OFF</strong> or switch servers. Browsers cannot block in-frame network ads from cross-origin sites — for full network-level ad blocking, use <strong>Brave / uBlock Origin</strong> or the <strong>MoviePundit Android TV / Phone APKs</strong>.
           </p>
         </div>
 
