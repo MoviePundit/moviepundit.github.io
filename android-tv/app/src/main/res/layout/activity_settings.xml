@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/mp_bg"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/settingsRoot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="36dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:layout_marginBottom="20dp">
+
+            <Button
+                android:id="@+id/settingsBack"
+                style="@style/Widget.AppCompat.Button.Borderless"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="16dp"
+                android:background="@drawable/tv_button_selector"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="← Back"
+                android:textAllCaps="false"
+                android:textColor="@color/mp_ink" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="MoviePundit TV Settings"
+                android:textColor="@color/mp_ink"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Ad &amp; Popup Blocker Mode"
+            android:textColor="@color/mp_ink"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="STRICT blocks ad networks, popunders, click-hijack overlays, and cross-domain redirects."
+            android:textColor="@color/mp_ink_secondary"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnAdBlockMode"
+            style="@style/Widget.AppCompat.Button.Borderless"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:layout_marginBottom="22dp"
+            android:background="@drawable/tv_button_selector"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:textAllCaps="false"
+            android:textColor="@color/mp_green"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Default Streaming Server"
+            android:textColor="@color/mp_ink"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="22dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/defaultServerRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+        </HorizontalScrollView>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:text="Custom TMDB API Key (optional)"
+            android:textColor="@color/mp_ink"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="24dp"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/tmdbKeyInput"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@drawable/tv_card_selector"
+                android:hint="Leave blank for default key"
+                android:inputType="text"
+                android:maxLines="1"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:textColor="@color/mp_ink"
+                android:textColorHint="@color/mp_ink_muted" />
+
+            <Button
+                android:id="@+id/btnSaveKey"
+                style="@style/Widget.AppCompat.Button.Borderless"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginStart="12dp"
+                android:background="@drawable/tv_button_selector"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:text="Save Key"
+                android:textAllCaps="false"
+                android:textColor="@color/mp_ink" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnClearHistory"
+                style="@style/Widget.AppCompat.Button.Borderless"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/tv_button_selector"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="Clear History"
+                android:textAllCaps="false"
+                android:textColor="@color/mp_ink" />
+
+            <Button
+                android:id="@+id/btnClearWatchlist"
+                style="@style/Widget.AppCompat.Button.Borderless"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:layout_marginEnd="12dp"
+                android:background="@drawable/tv_button_selector"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="Clear Watchlist"
+                android:textAllCaps="false"
+                android:textColor="@color/mp_ink" />
+
+            <Button
+                android:id="@+id/btnReset"
+                style="@style/Widget.AppCompat.Button.Borderless"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:background="@drawable/tv_button_selector"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="Reset Defaults"
+                android:textAllCaps="false"
+                android:textColor="@color/mp_ink" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

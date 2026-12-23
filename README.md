@@ -1,37 +1,54 @@
-## Welcome to GitHub Pages
+# MoviePundit
 
-You can use the [editor on GitHub](https://github.com/MoviePundit/MoviePundit.github.io/edit/master/README.md) to maintain and preview the content for your website in Markdown files.
+A fast, zero-build movie and TV streaming frontend powered by **TMDB** metadata and a multi-server embed player switcher. Deployed seamlessly on **Netlify** or **GitHub Pages**.
 
-Whenever you commit to this repository, GitHub Pages will run [Jekyll](https://jekyllrb.com/) to rebuild the pages in your site, from the content in your Markdown files.
+## Features
 
-### Markdown
+- **Multi-Server Embed Switcher** — Switch instantly between streaming providers with one-click fallback ("Next Server"):
+  1. **VidLink** (`vidlink.pro`) — Primary server with custom theme & live `postMessage` watch progress tracking
+  2. **VidSrc CC** (`vidsrc.cc/v2`) — Next-generation streaming API
+  3. **VidSrc TO** (`vidsrc.to`) — Multi-source HD streaming API
+  4. **VidSrc ME** (`vidsrc.me`) — Classic VidSrc API
+  5. **VidSrc XYZ** (`vidsrc.xyz`) — Alternate VidSrc mirror
+  6. **AutoEmbed** (`player.autoembed.cc`) — Auto-resolved streaming embeds
+  7. **Embed.su** (`embed.su`) — Multi-host embed player
+  8. **2Embed** (`www.2embed.cc`) — Wide-catalog movie & TV embeds
+  9. **MultiEmbed** (`multiembed.mov`) — SuperEmbed aggregator fallback
+- **Continue Watching & Watchlist** — Automatically tracks watched movies, last TV season/episode, and VidLink playback progress in `localStorage`.
+- **Rich Browse & Discovery** — Hero spotlight, Trending Now, Popular Movies, Top Rated TV, genre filtering, sorting, pagination, and cast/trailer/similar title detail modals.
+- **TV Episode Browser** — Season selector, previous/next episode controls, and visual episode cards with thumbnails and runtimes.
+- **Live Search** — Debounced TMDB multi-search with keyboard shortcut (`/` or `Ctrl+K` / `Cmd+K`).
+- **Runtime Settings** — Customize default server, edit provider base URLs if domains change, toggle servers on/off, or set your own TMDB API key directly from the UI (persisted in `localStorage`).
+- **Zero-Build Static Architecture** — Pure HTML, CSS, and ES6+ JavaScript. No bundler or server required.
 
-Markdown is a lightweight and easy-to-use syntax for styling your writing. It includes conventions for
+## File Structure
 
-```markdown
-Syntax highlighted code block
-
-# Header 1
-## Header 2
-### Header 3
-
-- Bulleted
-- List
-
-1. Numbered
-2. List
-
-**Bold** and _Italic_ and `Code` text
-
-[Link](url) and ![Image](src)
+```text
+├── index.html          # Semantic SPA shell, modals, and views
+├── netlify.toml        # Netlify publish config, redirects, and headers
+├── css/
+│   └── styles.css      # Design system, layout, carousels, player, and responsive rules
+├── js/
+│   ├── config.js       # TMDB config, provider registry, and localStorage state helpers
+│   ├── api.js          # TMDB v3 REST client with caching and helper formatters
+│   ├── player.js       # Multi-server embed player, TV episodes, and VidLink progress sync
+│   └── app.js          # Routing, views, hero, carousels, grids, search, details, settings
+└── assets/             # MoviePundit brand assets
 ```
 
-For more details see [GitHub Flavored Markdown](https://guides.github.com/features/mastering-markdown/).
+## Deploying on Netlify
 
-### Jekyll Themes
+1. Connect this repository in Netlify (or drag-and-drop the folder into Netlify Drop).
+2. Leave **Build command** empty and set **Publish directory** to `.` (already configured in `netlify.toml`).
+3. Deploy — no environment variables or build step required.
 
-Your Pages site will use the layout and styles from the Jekyll theme you have selected in your [repository settings](https://github.com/MoviePundit/MoviePundit.github.io/settings). The name of this theme is saved in the Jekyll `_config.yml` configuration file.
+## Local Preview
 
-### Support or Contact
+```bash
+python3 -m http.server 8080
+# Open http://localhost:8080
+```
 
-Having trouble with Pages? Check out our [documentation](https://help.github.com/categories/github-pages-basics/) or [contact support](https://github.com/contact) and we’ll help you sort it out.
+## Disclaimer
+
+MoviePundit does **not** host, store, or stream any video files directly. All metadata, posters, and trailers are fetched from [TMDB](https://www.themoviedb.org/). Playback is provided via third-party external embed services whose availability and ads are controlled by those respective providers.

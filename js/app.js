@@ -1,0 +1,894 @@
+/* ==========================================================================
+   MoviePundit — Main Application Controller
+   Hash Routing · Hero Spotlight · Carousels · Catalog · Search · Settings
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const state = {
+    heroItems: [],
+    heroIndex: 0,
+    heroTimer: null,
+    homeLoaded: false,
+    movies: { page: 1, genre: '', sort: 'popularity.desc', loaded: false },
+    tv: { page: 1, genre: '', sort: 'popularity.desc', loaded: false },
+    searchTimer: null,
+    currentRoute: 'home',
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function toast(message) {
+    const container = $('toastContainer');
+    const node = document.createElement('div');
+    node.className = 'toast';
+    node.textContent = message;
+    container.appendChild(node);
+    setTimeout(() => {
+      node.style.opacity = '0';
+      node.style.transition = 'opacity 200ms ease';
+      setTimeout(() => node.remove(), 220);
+    }, 2600);
+  }
+
+  function updateWatchlistBadge() {
+    const count = window.MPConfig.getWatchlist().length;
+    const badge = $('watchlistCount');
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+  }
+
+  function getWatchHref(type, id, season = 1, episode = 1) {
+    return type === 'tv'
+      ? `#/watch/tv/${id}/${season}/${episode}`
+      : `#/watch/movie/${id}`;
+  }
+
+  function createMediaCard(rawItem) {
+    const type = window.MPApi.getMediaType(rawItem);
+    const title = window.MPApi.getTitle(rawItem);
+    const year = window.MPApi.getYear(rawItem);
+    const poster = window.MPApi.imageUrl(rawItem.poster_path, 'w342');
+    const rating = rawItem.vote_average ? rawItem.vote_average.toFixed(1) : '';
+    const saved = window.MPConfig.isInWatchlist(rawItem.id, type);
+
+    const card = document.createElement('article');
+    card.className = 'media-card';
+    card.tabIndex = 0;
+    card.setAttribute('aria-label', `${title}${year ? ` (${year})` : ''}`);
+
+    card.innerHTML = `
+      <div class="card-poster-wrap">
+        ${
+          poster
+            ? `<img src="${poster}" alt="${window.MPApi.escapeHtml(title)}" class="card-poster" loading="lazy">`
+            : `<div class="card-no-poster">${window.MPApi.escapeHtml(title)}</div>`
+        }
+        ${rating && rating !== '0.0' ? `<span class="card-rating">★ ${rating}</span>` : ''}
+        <button class="card-save-btn ${saved ? 'saved' : ''}" type="button" aria-label="${saved ? 'Remove from watchlist' : 'Add to watchlist'}" title="${saved ? 'Remove from Watchlist' : 'Add to Watchlist'}">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="${saved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </button>
+        <div class="card-overlay">
+          <button class="card-play-btn" type="button" aria-label="Play ${window.MPApi.escapeHtml(title)}">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </button>
+        </div>
+      </div>
+      <div class="card-info">
+        <h3 class="card-title">${window.MPApi.escapeHtml(title)}</h3>
+        <div class="card-meta">
+          <span>${year || '—'}</span>
+          <span>·</span>
+          <span>${type === 'tv' ? 'Series' : 'Movie'}</span>
+        </div>
+      </div>
+    `;
+
+    const playBtn = card.querySelector('.card-play-btn');
+    const saveBtn = card.querySelector('.card-save-btn');
+
+    playBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.location.hash = getWatchHref(type, rawItem.id);
+    });
+
+    saveBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nowSaved = window.MPConfig.toggleWatchlist({ ...rawItem, media_type: type });
+      saveBtn.classList.toggle('saved', nowSaved);
+      saveBtn.querySelector('svg').setAttribute('fill', nowSaved ? 'currentColor' : 'none');
+      updateWatchlistBadge();
+      toast(nowSaved ? `Saved "${title}"` : `Removed "${title}"`);
+      if (state.currentRoute === 'watchlist') renderWatchlistView();
+    });
+
+    card.addEventListener('click', () => openDetailModal(type, rawItem.id));
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openDetailModal(type, rawItem.id);
+      }
+    });
+
+    return card;
+  }
+
+  function createContinueCard(entry) {
+    const thumb = window.MPApi.imageUrl(entry.backdrop_path || entry.poster_path, 'w500');
+    const pct =
+      entry.progressSeconds && entry.durationSeconds
+        ? Math.min(100, Math.max(4, Math.round((entry.progressSeconds / entry.durationSeconds) * 100)))
+        : 0;
+    const sub =
+      entry.media_type === 'tv'
+        ? `S${entry.season || 1} · E${entry.episode || 1}`
+        : entry.release_date?.slice(0, 4) || 'Movie';
+
+    const card = document.createElement('article');
+    card.className = 'continue-card';
+    card.tabIndex = 0;
+
+    card.innerHTML = `
+      <div class="continue-thumb-wrap">
+        ${
+          thumb
+            ? `<img src="${thumb}" alt="${window.MPApi.escapeHtml(entry.title)}" class="continue-thumb" loading="lazy">`
+            : `<div class="card-no-poster">${window.MPApi.escapeHtml(entry.title)}</div>`
+        }
+        <div class="card-overlay">
+          <div class="card-play-btn">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </div>
+        </div>
+        <button class="continue-remove-btn" type="button" title="Remove from Continue Watching" aria-label="Remove">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+        ${pct > 0 ? `<div class="continue-progress-track"><div class="continue-progress-bar" style="width:${pct}%"></div></div>` : ''}
+      </div>
+      <div class="card-info">
+        <h3 class="card-title">${window.MPApi.escapeHtml(entry.title)}</h3>
+        <div class="card-meta">
+          <span>${sub}</span>
+          ${pct > 0 ? `<span>·</span><span>${pct}% watched</span>` : ''}
+        </div>
+      </div>
+    `;
+
+    card.querySelector('.continue-remove-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.MPConfig.removeHistoryItem(entry.id, entry.media_type);
+      renderContinueShelf();
+    });
+
+    card.addEventListener('click', () => {
+      window.location.hash = getWatchHref(
+        entry.media_type,
+        entry.id,
+        entry.season || 1,
+        entry.episode || 1
+      );
+    });
+
+    return card;
+  }
+
+  function createShelf(title, items, { viewAllHref = '', isContinue = false } = {}) {
+    const section = document.createElement('section');
+    section.className = 'shelf';
+    section.innerHTML = `
+      <div class="shelf-header">
+        <h2 class="shelf-title">${window.MPApi.escapeHtml(title)}</h2>
+        ${viewAllHref ? `<a href="${viewAllHref}" class="shelf-link">View all →</a>` : ''}
+      </div>
+      <div class="carousel-wrap">
+        <button class="carousel-arrow prev" type="button" aria-label="Scroll left">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        <div class="carousel-track"></div>
+        <button class="carousel-arrow next" type="button" aria-label="Scroll right">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+    `;
+
+    const track = section.querySelector('.carousel-track');
+    items.forEach((item) => {
+      track.appendChild(isContinue ? createContinueCard(item) : createMediaCard(item));
+    });
+
+    section.querySelector('.carousel-arrow.prev').addEventListener('click', () => {
+      track.scrollBy({ left: -Math.round(track.clientWidth * 0.8), behavior: 'smooth' });
+    });
+    section.querySelector('.carousel-arrow.next').addEventListener('click', () => {
+      track.scrollBy({ left: Math.round(track.clientWidth * 0.8), behavior: 'smooth' });
+    });
+
+    return section;
+  }
+
+  function renderContinueShelf() {
+    const existing = $('continueShelfWrap');
+    const history = window.MPConfig.getHistory().slice(0, 12);
+    if (!history.length) {
+      if (existing) existing.remove();
+      return;
+    }
+    const shelf = createShelf('Continue Watching', history, { isContinue: true });
+    shelf.id = 'continueShelfWrap';
+    const container = $('homeShelves');
+    if (existing) {
+      existing.replaceWith(shelf);
+    } else {
+      container.prepend(shelf);
+    }
+  }
+
+  function renderHeroSlide(index) {
+    if (!state.heroItems.length) return;
+    state.heroIndex = index % state.heroItems.length;
+    const item = state.heroItems[state.heroIndex];
+    const type = window.MPApi.getMediaType(item);
+    const title = window.MPApi.getTitle(item);
+    const year = window.MPApi.getYear(item);
+    const rating = item.vote_average ? item.vote_average.toFixed(1) : '';
+    const backdrop = window.MPApi.imageUrl(item.backdrop_path, 'w1280');
+    const saved = window.MPConfig.isInWatchlist(item.id, type);
+
+    const backdropEl = $('heroBackdrop');
+    backdropEl.style.backgroundImage = backdrop ? `url("${backdrop}")` : 'none';
+
+    $('heroContent').innerHTML = `
+      <div class="hero-inner">
+        <div class="hero-eyebrow">
+          <span class="hero-type">${type === 'tv' ? 'Series' : 'Movie'}</span>
+          ${rating ? `<span class="hero-rating">★ ${rating}</span>` : ''}
+          ${year ? `<span>${year}</span>` : ''}
+        </div>
+        <h1 class="hero-title">${window.MPApi.escapeHtml(title)}</h1>
+        <p class="hero-overview">${window.MPApi.escapeHtml(item.overview || '')}</p>
+        <div class="hero-actions">
+          <a href="${getWatchHref(type, item.id)}" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+            Watch Now
+          </a>
+          <button class="btn btn-secondary" type="button" id="heroDetailsBtn">More Info</button>
+          <button class="btn btn-ghost ${saved ? 'btn-saved' : ''}" type="button" id="heroWatchlistBtn">
+            ${saved ? '✓ In Watchlist' : '+ Watchlist'}
+          </button>
+        </div>
+        <div class="hero-dots" role="tablist" aria-label="Featured titles">
+          ${state.heroItems
+            .map(
+              (_, i) =>
+                `<button type="button" class="hero-dot ${i === state.heroIndex ? 'active' : ''}" data-slide="${i}" aria-label="Featured title ${i + 1}"></button>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    $('heroDetailsBtn').addEventListener('click', () => openDetailModal(type, item.id));
+    $('heroWatchlistBtn').addEventListener('click', () => {
+      const nowSaved = window.MPConfig.toggleWatchlist({ ...item, media_type: type });
+      const btn = $('heroWatchlistBtn');
+      btn.classList.toggle('btn-saved', nowSaved);
+      btn.textContent = nowSaved ? '✓ In Watchlist' : '+ Watchlist';
+      updateWatchlistBadge();
+      toast(nowSaved ? `Saved "${title}"` : `Removed "${title}"`);
+    });
+
+    $('heroContent').querySelectorAll('.hero-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        renderHeroSlide(Number(dot.dataset.slide));
+        startHeroRotation();
+      });
+    });
+  }
+
+  function startHeroRotation() {
+    clearInterval(state.heroTimer);
+    if (state.heroItems.length <= 1) return;
+    state.heroTimer = setInterval(() => {
+      if (state.currentRoute === 'home' && document.visibilityState === 'visible') {
+        renderHeroSlide(state.heroIndex + 1);
+      }
+    }, 8000);
+  }
+
+  async function loadHome() {
+    if (state.homeLoaded) {
+      renderContinueShelf();
+      return;
+    }
+
+    const shelvesEl = $('homeShelves');
+    shelvesEl.innerHTML = `<div class="media-grid" style="margin-top:24px;">${'<div class="skeleton skeleton-card"></div>'.repeat(8)}</div>`;
+
+    try {
+      const [trending, moviesPopular, tvPopular, moviesTop, tvTop, indianMovies] = await Promise.all([
+        window.MPApi.trendingAll('day'),
+        window.MPApi.popularMovies(1),
+        window.MPApi.popularTv(1),
+        window.MPApi.topRatedMovies(1),
+        window.MPApi.topRatedTv(1),
+        window.MPApi.discoverMovies({ language: 'hi', sort: 'popularity.desc' }),
+      ]);
+
+      state.heroItems = (trending.results || [])
+        .filter((item) => item.backdrop_path && (item.media_type === 'movie' || item.media_type === 'tv'))
+        .slice(0, 6);
+
+      renderHeroSlide(0);
+      startHeroRotation();
+
+      shelvesEl.innerHTML = '';
+      renderContinueShelf();
+
+      const rows = [
+        ['Trending Now', (trending.results || []).filter((i) => i.media_type !== 'person'), ''],
+        ['Popular Movies', moviesPopular.results || [], '#/movies'],
+        ['Popular TV Series', tvPopular.results || [], '#/tv'],
+        ['Top Rated Films', moviesTop.results || [], '#/movies'],
+        ['Critically Acclaimed Series', tvTop.results || [], '#/tv'],
+        ['Popular Indian Cinema', indianMovies.results || [], '#/movies'],
+      ];
+
+      rows.forEach(([title, list, link]) => {
+        if (list.length) shelvesEl.appendChild(createShelf(title, list, { viewAllHref: link }));
+      });
+
+      state.homeLoaded = true;
+    } catch (err) {
+      shelvesEl.innerHTML = `
+        <div class="empty-state">
+          <h2>Couldn't load catalog</h2>
+          <p>${window.MPApi.escapeHtml(err.message)}. Check your connection or update your TMDB API key in Settings.</p>
+          <button class="btn btn-primary" id="retryHomeBtn" type="button">Retry</button>
+        </div>`;
+      $('retryHomeBtn')?.addEventListener('click', () => {
+        state.homeLoaded = false;
+        loadHome();
+      });
+    }
+  }
+
+  async function initMoviesView() {
+    if (!state.movies.loaded) {
+      try {
+        const { genres } = await window.MPApi.movieGenres();
+        const select = $('movieGenreFilter');
+        genres.forEach((g) => {
+          const opt = document.createElement('option');
+          opt.value = String(g.id);
+          opt.textContent = g.name;
+          select.appendChild(opt);
+        });
+      } catch {
+        // non-fatal
+      }
+      state.movies.loaded = true;
+      await fetchMovies(true);
+    }
+  }
+
+  async function fetchMovies(reset = false) {
+    if (reset) {
+      state.movies.page = 1;
+      $('moviesGrid').innerHTML = '<div class="skeleton skeleton-card"></div>'.repeat(12);
+    }
+    try {
+      const data = await window.MPApi.discoverMovies({
+        page: state.movies.page,
+        genre: state.movies.genre,
+        sort: state.movies.sort,
+      });
+      const grid = $('moviesGrid');
+      if (reset) grid.innerHTML = '';
+      (data.results || []).forEach((m) => grid.appendChild(createMediaCard({ ...m, media_type: 'movie' })));
+      $('moviesLoadMore').hidden = data.page >= Math.min(data.total_pages || 1, 20);
+    } catch {
+      toast('Failed to load movies');
+    }
+  }
+
+  async function initTvView() {
+    if (!state.tv.loaded) {
+      try {
+        const { genres } = await window.MPApi.tvGenres();
+        const select = $('tvGenreFilter');
+        genres.forEach((g) => {
+          const opt = document.createElement('option');
+          opt.value = String(g.id);
+          opt.textContent = g.name;
+          select.appendChild(opt);
+        });
+      } catch {
+        // non-fatal
+      }
+      state.tv.loaded = true;
+      await fetchTv(true);
+    }
+  }
+
+  async function fetchTv(reset = false) {
+    if (reset) {
+      state.tv.page = 1;
+      $('tvGrid').innerHTML = '<div class="skeleton skeleton-card"></div>'.repeat(12);
+    }
+    try {
+      const data = await window.MPApi.discoverTv({
+        page: state.tv.page,
+        genre: state.tv.genre,
+        sort: state.tv.sort,
+      });
+      const grid = $('tvGrid');
+      if (reset) grid.innerHTML = '';
+      (data.results || []).forEach((s) => grid.appendChild(createMediaCard({ ...s, media_type: 'tv' })));
+      $('tvLoadMore').hidden = data.page >= Math.min(data.total_pages || 1, 20);
+    } catch {
+      toast('Failed to load TV shows');
+    }
+  }
+
+  function renderWatchlistView() {
+    const items = window.MPConfig.getWatchlist();
+    const grid = $('watchlistGrid');
+    const empty = $('watchlistEmpty');
+    const clearBtn = $('clearWatchlistBtn');
+    grid.innerHTML = '';
+    clearBtn.hidden = items.length === 0;
+    empty.hidden = items.length > 0;
+    items.forEach((item) => grid.appendChild(createMediaCard(item)));
+  }
+
+  // Detail Modal
+  async function openDetailModal(type, id) {
+    const modal = $('detailModal');
+    const body = $('detailModalBody');
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    body.innerHTML = `<div style="padding:80px;display:flex;justify-content:center;"><div class="spinner"></div></div>`;
+
+    try {
+      const d = await window.MPApi.getDetails(type, id);
+      const title = window.MPApi.getTitle(d);
+      const year = window.MPApi.getYear(d);
+      const backdrop = window.MPApi.imageUrl(d.backdrop_path, 'w1280');
+      const saved = window.MPConfig.isInWatchlist(d.id, type);
+      const trailer = (d.videos?.results || []).find(
+        (v) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser')
+      );
+      const cast = (d.credits?.cast || []).slice(0, 10);
+      const genres = (d.genres || [])
+        .map((g) => `<span class="genre-tag">${window.MPApi.escapeHtml(g.name)}</span>`)
+        .join('');
+
+      body.innerHTML = `
+        <div class="detail-hero" style="${backdrop ? `background-image:url('${backdrop}')` : ''}">
+          <div class="detail-hero-inner">
+            <h2>${window.MPApi.escapeHtml(title)}</h2>
+            ${d.tagline ? `<p class="detail-tagline">"${window.MPApi.escapeHtml(d.tagline)}"</p>` : ''}
+            <div class="hero-actions">
+              <a href="${getWatchHref(type, d.id)}" class="btn btn-primary" id="detailPlayBtn">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                Watch Now
+              </a>
+              ${trailer ? `<button class="btn btn-secondary" type="button" id="detailTrailerBtn">Trailer</button>` : ''}
+              <button class="btn btn-ghost ${saved ? 'btn-saved' : ''}" type="button" id="detailSaveBtn">
+                ${saved ? '✓ In Watchlist' : '+ Watchlist'}
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="detail-body">
+          <div class="detail-meta-row">
+            ${d.vote_average ? `<span class="hero-rating">★ ${d.vote_average.toFixed(1)}</span>` : ''}
+            ${year ? `<span>${year}</span>` : ''}
+            ${type === 'movie' && d.runtime ? `<span>${window.MPApi.formatRuntime(d.runtime)}</span>` : ''}
+            ${type === 'tv' && d.number_of_seasons ? `<span>${d.number_of_seasons} Seasons</span>` : ''}
+            ${genres}
+          </div>
+          <p class="detail-overview">${window.MPApi.escapeHtml(d.overview || 'No synopsis available.')}</p>
+          ${
+            cast.length
+              ? `
+            <h3 class="detail-section-title">Top Cast</h3>
+            <div class="cast-strip">
+              ${cast
+                .map((c) => {
+                  const avatar = window.MPApi.imageUrl(c.profile_path, 'w185');
+                  return `
+                    <div class="cast-item">
+                      ${
+                        avatar
+                          ? `<img src="${avatar}" alt="" class="cast-avatar" loading="lazy">`
+                          : `<div class="cast-avatar" style="display:flex;align-items:center;justify-content:center;color:var(--ink-muted);font-weight:700;">${window.MPApi.escapeHtml(c.name.slice(0, 1))}</div>`
+                      }
+                      <p class="cast-name">${window.MPApi.escapeHtml(c.name)}</p>
+                      <p class="cast-role">${window.MPApi.escapeHtml(c.character || '')}</p>
+                    </div>`;
+                })
+                .join('')}
+            </div>`
+              : ''
+          }
+        </div>
+      `;
+
+      $('detailPlayBtn').addEventListener('click', closeDetailModal);
+      $('detailSaveBtn').addEventListener('click', () => {
+        const nowSaved = window.MPConfig.toggleWatchlist({ ...d, media_type: type });
+        const btn = $('detailSaveBtn');
+        btn.classList.toggle('btn-saved', nowSaved);
+        btn.textContent = nowSaved ? '✓ In Watchlist' : '+ Watchlist';
+        updateWatchlistBadge();
+        toast(nowSaved ? `Saved "${title}"` : `Removed "${title}"`);
+      });
+
+      if (trailer) {
+        $('detailTrailerBtn').addEventListener('click', () => openTrailerModal(title, trailer.key));
+      }
+    } catch {
+      body.innerHTML = `<div class="empty-state"><h2>Could not load details</h2><p>Please try again in a moment.</p></div>`;
+    }
+  }
+
+  function closeDetailModal() {
+    $('detailModal').hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  function openTrailerModal(title, youtubeKey) {
+    $('trailerModalTitle').textContent = `${title} — Trailer`;
+    $('trailerFrameWrap').innerHTML = `
+      <iframe
+        src="https://www.youtube.com/embed/${encodeURIComponent(youtubeKey)}?autoplay=1&rel=0"
+        title="${window.MPApi.escapeHtml(title)} Trailer"
+        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+        allowfullscreen
+      ></iframe>`;
+    $('trailerModal').hidden = false;
+  }
+
+  function closeTrailerModal() {
+    $('trailerModal').hidden = true;
+    $('trailerFrameWrap').innerHTML = '';
+  }
+
+  // Search Overlay
+  function openSearchModal() {
+    $('searchModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => $('searchInput').focus(), 40);
+  }
+
+  function closeSearchModal() {
+    $('searchModal').hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  async function runSearch(query) {
+    const resultsEl = $('searchResults');
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      resultsEl.innerHTML = `<div class="search-placeholder">Type at least 2 characters to search TMDB's catalog.</div>`;
+      return;
+    }
+
+    resultsEl.innerHTML = `<div class="search-placeholder">Searching…</div>`;
+    try {
+      const data = await window.MPApi.searchMulti(trimmed);
+      const items = (data.results || [])
+        .filter((i) => i.media_type === 'movie' || i.media_type === 'tv')
+        .slice(0, 14);
+
+      if (!items.length) {
+        resultsEl.innerHTML = `<div class="search-placeholder">No results for "${window.MPApi.escapeHtml(trimmed)}".</div>`;
+        return;
+      }
+
+      resultsEl.innerHTML = items
+        .map((item) => {
+          const poster = window.MPApi.imageUrl(item.poster_path, 'w154');
+          const year = window.MPApi.getYear(item);
+          const type = item.media_type;
+          const title = window.MPApi.getTitle(item);
+          return `
+            <button type="button" class="search-result-item" data-id="${item.id}" data-type="${type}">
+              ${
+                poster
+                  ? `<img src="${poster}" alt="" class="search-result-poster">`
+                  : `<div class="search-result-poster card-no-poster" style="font-size:0.65rem;padding:4px;">N/A</div>`
+              }
+              <div class="search-result-info">
+                <p class="search-result-title">${window.MPApi.escapeHtml(title)}</p>
+                <div class="search-result-meta">
+                  <span>${type === 'tv' ? 'TV Series' : 'Movie'}</span>
+                  ${year ? `<span>· ${year}</span>` : ''}
+                  ${item.vote_average ? `<span class="hero-rating">· ★ ${item.vote_average.toFixed(1)}</span>` : ''}
+                </div>
+              </div>
+            </button>`;
+        })
+        .join('');
+
+      resultsEl.querySelectorAll('.search-result-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          closeSearchModal();
+          openDetailModal(btn.dataset.type, btn.dataset.id);
+        });
+      });
+    } catch {
+      resultsEl.innerHTML = `<div class="search-placeholder">Search failed — check your API key or connection.</div>`;
+    }
+  }
+
+  // Settings Modal
+  function openSettingsModal() {
+    const s = window.MPConfig.getSettings();
+    const body = $('settingsBody');
+
+    body.innerHTML = `
+      <div class="settings-group">
+        <h3>Default Streaming Server</h3>
+        <p>Used first when you open any movie or TV episode.</p>
+        <select class="select-control" id="settingDefaultProvider" style="width:100%;">
+          ${s.providers
+            .map(
+              (p) =>
+                `<option value="${p.id}" ${p.id === s.defaultProviderId ? 'selected' : ''}>${window.MPApi.escapeHtml(p.name)} — ${window.MPApi.escapeHtml(p.baseUrl)}</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+
+      <div class="settings-group">
+        <h3>Streaming Providers</h3>
+        <p>Toggle servers on/off or update a provider's base domain if it ever migrates.</p>
+        <div class="provider-settings-list">
+          ${s.providers
+            .map(
+              (p) => `
+              <div class="provider-setting-row" data-pid="${p.id}">
+                <input type="checkbox" class="provider-enable" ${p.enabled ? 'checked' : ''} aria-label="Enable ${window.MPApi.escapeHtml(p.name)}">
+                <span class="provider-setting-name">${window.MPApi.escapeHtml(p.name)}</span>
+                <input type="url" class="text-input provider-url" value="${window.MPApi.escapeHtml(p.baseUrl)}" aria-label="${window.MPApi.escapeHtml(p.name)} base URL">
+              </div>`
+            )
+            .join('')}
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <h3>Custom TMDB API Key (Optional)</h3>
+        <p>Leave blank to use the built-in MoviePundit TMDB v3 key.</p>
+        <input type="text" class="text-input" id="settingTmdbKey" value="${window.MPApi.escapeHtml(s.customTmdbApiKey)}" placeholder="Enter your TMDB v3 API key…">
+      </div>
+
+      <div class="settings-footer">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" id="resetSettingsBtn" type="button">Reset Defaults</button>
+          <button class="btn btn-ghost btn-sm" id="clearHistoryBtn" type="button">Clear History</button>
+        </div>
+        <button class="btn btn-primary btn-sm" id="saveSettingsBtn" type="button">Save Changes</button>
+      </div>
+    `;
+
+    $('settingsModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    $('saveSettingsBtn').addEventListener('click', () => {
+      const overrides = {};
+      body.querySelectorAll('.provider-setting-row').forEach((row) => {
+        const pid = row.dataset.pid;
+        overrides[pid] = {
+          enabled: row.querySelector('.provider-enable').checked,
+          baseUrl: row.querySelector('.provider-url').value.trim(),
+        };
+      });
+      const anyEnabled = Object.values(overrides).some((v) => v.enabled);
+      if (!anyEnabled) {
+        toast('Keep at least one streaming server enabled.');
+        return;
+      }
+
+      window.MPConfig.saveSettings({
+        defaultProviderId: $('settingDefaultProvider').value,
+        tmdbApiKey: $('settingTmdbKey').value.trim(),
+        providerOverrides: overrides,
+      });
+      window.MPApi.clearCache();
+      window.MPPlayer.refreshProviders();
+      closeSettingsModal();
+      toast('Settings saved');
+    });
+
+    $('resetSettingsBtn').addEventListener('click', () => {
+      window.MPConfig.resetSettings();
+      window.MPApi.clearCache();
+      window.MPPlayer.refreshProviders();
+      closeSettingsModal();
+      toast('Defaults restored');
+    });
+
+    $('clearHistoryBtn').addEventListener('click', () => {
+      window.MPConfig.clearHistory();
+      renderContinueShelf();
+      toast('Watch history cleared');
+    });
+  }
+
+  function closeSettingsModal() {
+    $('settingsModal').hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  // Router
+  function showView(name) {
+    document.querySelectorAll('.view').forEach((v) => {
+      v.hidden = v.dataset.view !== name;
+    });
+    document.querySelectorAll('[data-nav]').forEach((link) => {
+      link.classList.toggle('active', link.dataset.nav === name);
+    });
+    $('siteHeader').classList.toggle('solid', name !== 'home');
+    $('mobileNav').hidden = true;
+    $('mobileMenuBtn').setAttribute('aria-expanded', 'false');
+    state.currentRoute = name;
+  }
+
+  function handleRoute() {
+    const hash = window.location.hash || '#/';
+    const watchMatch = hash.match(/^#\/watch\/(movie|tv)\/(\d+)(?:\/(\d+)\/(\d+))?/);
+
+    if (watchMatch) {
+      const [, type, id, season, episode] = watchMatch;
+      showView('watch');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      window.MPPlayer.open({ type, id, season: season || 1, episode: episode || 1 });
+      return;
+    }
+
+    window.MPPlayer.close();
+
+    if (hash.startsWith('#/movies')) {
+      document.title = 'Movies — MoviePundit';
+      showView('movies');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      initMoviesView();
+    } else if (hash.startsWith('#/tv')) {
+      document.title = 'TV Shows — MoviePundit';
+      showView('tv');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      initTvView();
+    } else if (hash.startsWith('#/watchlist')) {
+      document.title = 'Watchlist — MoviePundit';
+      showView('watchlist');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      renderWatchlistView();
+    } else {
+      document.title = 'MoviePundit — Watch Movies & TV Shows';
+      showView('home');
+      loadHome();
+    }
+  }
+
+  function init() {
+    updateWatchlistBadge();
+    window.MPPlayer.bindEvents();
+
+    // Header scroll elevation
+    window.addEventListener('scroll', () => {
+      $('siteHeader').classList.toggle('scrolled', window.scrollY > 36);
+    }, { passive: true });
+
+    // Mobile nav toggle
+    $('mobileMenuBtn').addEventListener('click', () => {
+      const nav = $('mobileNav');
+      const next = !nav.hidden;
+      nav.hidden = next;
+      $('mobileMenuBtn').setAttribute('aria-expanded', String(!next));
+    });
+
+    // Search
+    $('openSearchBtn').addEventListener('click', openSearchModal);
+    $('closeSearchBtn').addEventListener('click', closeSearchModal);
+    $('searchModal').addEventListener('click', (e) => {
+      if (e.target === $('searchModal')) closeSearchModal();
+    });
+    $('searchInput').addEventListener('input', (e) => {
+      clearTimeout(state.searchTimer);
+      state.searchTimer = setTimeout(() => runSearch(e.target.value), 260);
+    });
+
+    // Detail Modal
+    $('closeDetailBtn').addEventListener('click', closeDetailModal);
+    $('detailModal').addEventListener('click', (e) => {
+      if (e.target === $('detailModal')) closeDetailModal();
+    });
+
+    // Trailer Modal
+    $('closeTrailerBtn').addEventListener('click', closeTrailerModal);
+    $('trailerModal').addEventListener('click', (e) => {
+      if (e.target === $('trailerModal')) closeTrailerModal();
+    });
+
+    // Settings Modal
+    $('openSettingsBtn').addEventListener('click', openSettingsModal);
+    $('footerSettingsBtn').addEventListener('click', openSettingsModal);
+    $('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+    $('settingsModal').addEventListener('click', (e) => {
+      if (e.target === $('settingsModal')) closeSettingsModal();
+    });
+
+    // Catalog filters
+    $('movieGenreFilter').addEventListener('change', (e) => {
+      state.movies.genre = e.target.value;
+      fetchMovies(true);
+    });
+    $('movieSortFilter').addEventListener('change', (e) => {
+      state.movies.sort = e.target.value;
+      fetchMovies(true);
+    });
+    $('moviesLoadMore').addEventListener('click', () => {
+      state.movies.page += 1;
+      fetchMovies(false);
+    });
+
+    $('tvGenreFilter').addEventListener('change', (e) => {
+      state.tv.genre = e.target.value;
+      fetchTv(true);
+    });
+    $('tvSortFilter').addEventListener('change', (e) => {
+      state.tv.sort = e.target.value;
+      fetchTv(true);
+    });
+    $('tvLoadMore').addEventListener('click', () => {
+      state.tv.page += 1;
+      fetchTv(false);
+    });
+
+    $('clearWatchlistBtn').addEventListener('click', () => {
+      window.MPConfig.clearWatchlist();
+      updateWatchlistBadge();
+      renderWatchlistView();
+      toast('Watchlist cleared');
+    });
+
+    // Global keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!$('trailerModal').hidden) closeTrailerModal();
+        else if (!$('searchModal').hidden) closeSearchModal();
+        else if (!$('settingsModal').hidden) closeSettingsModal();
+        else if (!$('detailModal').hidden) closeDetailModal();
+      } else if (
+        (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) &&
+        !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
+      ) {
+        e.preventDefault();
+        openSearchModal();
+      }
+    });
+
+    window.addEventListener('hashchange', handleRoute);
+    handleRoute();
+  }
+
+  window.MPApp = {
+    toast,
+    updateWatchlistBadge,
+    openDetailModal,
+    createMediaCard,
+    renderCardInto: true,
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

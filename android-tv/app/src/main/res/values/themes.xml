@@ -1,0 +1,16 @@
+<resources>
+    <style name="Theme.MoviePunditTV" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/mp_bg</item>
+        <item name="android:colorBackground">@color/mp_bg</item>
+        <item name="colorPrimary">@color/mp_accent</item>
+        <item name="colorPrimaryDark">@color/mp_bg</item>
+        <item name="colorAccent">@color/mp_accent</item>
+        <item name="android:textColorPrimary">@color/mp_ink</item>
+        <item name="android:textColorSecondary">@color/mp_ink_secondary</item>
+    </style>
+
+    <style name="Theme.MoviePunditTV.Fullscreen" parent="Theme.MoviePunditTV">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+</resources>
