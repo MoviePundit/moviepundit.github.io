@@ -29,12 +29,12 @@ object Store {
             tvTemplate = "{base}/tv/{id}/{season}/{episode}?primaryColor=e50914&secondaryColor=1a1a22&iconColor=f4f4f6&icons=vid&title=true&poster=true&autoplay=true&nextbutton=true"
         ),
         StreamProvider(
-            id = "vidsrc_cc",
-            name = "VidSrc CC",
-            tag = "v2",
-            defaultBaseUrl = "https://vidsrc.cc",
-            movieTemplate = "{base}/v2/embed/movie/{id}?autoPlay=true",
-            tvTemplate = "{base}/v2/embed/tv/{id}/{season}/{episode}?autoPlay=true"
+            id = "vidsrc_sh",
+            name = "VidSrc SH",
+            tag = "HD",
+            defaultBaseUrl = "https://vidsrc.sh",
+            movieTemplate = "{base}/embed/movie?tmdb={id}",
+            tvTemplate = "{base}/embed/tv?tmdb={id}&season={season}&episode={episode}"
         ),
         StreamProvider(
             id = "vidsrc_to",
@@ -45,36 +45,20 @@ object Store {
             tvTemplate = "{base}/embed/tv/{id}/{season}/{episode}"
         ),
         StreamProvider(
-            id = "vidsrc_me",
-            name = "VidSrc ME",
-            tag = "Classic",
-            defaultBaseUrl = "https://vidsrc.me",
-            movieTemplate = "{base}/embed/movie?tmdb={id}",
-            tvTemplate = "{base}/embed/tv?tmdb={id}&season={season}&episode={episode}"
-        ),
-        StreamProvider(
-            id = "vidsrc_xyz",
-            name = "VidSrc XYZ",
-            tag = "Mirror",
-            defaultBaseUrl = "https://vidsrc.xyz",
-            movieTemplate = "{base}/embed/movie/{id}",
-            tvTemplate = "{base}/embed/tv/{id}/{season}/{episode}"
-        ),
-        StreamProvider(
             id = "autoembed",
             name = "AutoEmbed",
             tag = "Auto",
-            defaultBaseUrl = "https://player.autoembed.cc",
-            movieTemplate = "{base}/embed/movie/{id}",
-            tvTemplate = "{base}/embed/tv/{id}/{season}/{episode}"
+            defaultBaseUrl = "https://autoembed.me",
+            movieTemplate = "{base}/movie/tmdb/{id}",
+            tvTemplate = "{base}/tv/tmdb/{id}-{season}-{episode}"
         ),
         StreamProvider(
-            id = "embed_su",
-            name = "Embed.su",
-            tag = "Multi",
-            defaultBaseUrl = "https://embed.su",
-            movieTemplate = "{base}/embed/movie/{id}",
-            tvTemplate = "{base}/embed/tv/{id}/{season}/{episode}"
+            id = "vidfast",
+            name = "VidFast",
+            tag = "Fast",
+            defaultBaseUrl = "https://vidfast.vc",
+            movieTemplate = "{base}/movie/{id}",
+            tvTemplate = "{base}/tv/{id}/{season}/{episode}"
         ),
         StreamProvider(
             id = "2embed",
@@ -83,6 +67,14 @@ object Store {
             defaultBaseUrl = "https://www.2embed.cc",
             movieTemplate = "{base}/embed/{id}",
             tvTemplate = "{base}/embedtv/{id}&s={season}&e={episode}"
+        ),
+        StreamProvider(
+            id = "vidsrc_cc",
+            name = "VidSrc CC",
+            tag = "v2",
+            defaultBaseUrl = "https://vidsrc.cc",
+            movieTemplate = "{base}/v2/embed/movie/{id}?autoPlay=true",
+            tvTemplate = "{base}/v2/embed/tv/{id}/{season}/{episode}?autoPlay=true"
         ),
         StreamProvider(
             id = "multiembed",

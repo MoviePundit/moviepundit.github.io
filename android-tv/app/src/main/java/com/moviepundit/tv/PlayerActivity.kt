@@ -14,8 +14,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -70,6 +72,9 @@ class PlayerActivity : AppCompatActivity() {
     private val hideHudRunnable = Runnable {
         if (!cursorMode) hud.visibility = View.GONE
     }
+    private val hideLoaderRunnable = Runnable {
+        if (!isFinishing) loadingView.visibility = View.GONE
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,6 +122,12 @@ class PlayerActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cm.setAcceptThirdPartyCookies(webView, true)
+        }
+
         val s = webView.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -195,15 +206,69 @@ class PlayerActivity : AppCompatActivity() {
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return true
-                if (AdBlocker.isBlockedTopNavigation(url, activeHost, adBlockMode)) {
+                // Only apply strict domain-family firewall to top-frame navigations.
+                // Sub-frame video hosts (CDN embeds, subtitles, HLS players) are allowed unless on ad blocklist.
+                if (request.isForMainFrame) {
+                    if (AdBlocker.isBlockedTopNavigation(url, activeHost, adBlockMode)) {
+                        incrementBlocked()
+                        return true
+                    }
+                    try {
+                        val h = Uri.parse(url).host
+                        if (!h.isNullOrBlank()) activeHost = h
+                    } catch (_: Exception) {
+                    }
+                } else if (AdBlocker.isBlockedRequest(url, adBlockMode)) {
                     incrementBlocked()
                     return true
                 }
                 return false
             }
 
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request?.isForMainFrame == true) {
+                    loadingView.visibility = View.GONE
+                    val pName = providers[activeProviderIndex].name
+                    Toast.makeText(
+                        this@PlayerActivity,
+                        "$pName failed to load — press Next Server",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    showHud()
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
+                    loadingView.visibility = View.GONE
+                    val pName = providers[activeProviderIndex].name
+                    val code = errorResponse?.statusCode ?: 0
+                    Toast.makeText(
+                        this@PlayerActivity,
+                        "$pName returned HTTP $code — try Next Server",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    showHud()
+                }
+            }
+
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
+                try {
+                    val h = Uri.parse(url ?: "").host
+                    if (!h.isNullOrBlank()) activeHost = h
+                } catch (_: Exception) {
+                }
                 if (adBlockMode != AdBlockMode.OFF) {
                     view?.evaluateJavascript(AdBlocker.JS_SHIELD, null)
                 }
@@ -211,6 +276,7 @@ class PlayerActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                handler.removeCallbacks(hideLoaderRunnable)
                 loadingView.visibility = View.GONE
                 if (adBlockMode != AdBlockMode.OFF) {
                     view?.evaluateJavascript(AdBlocker.JS_SHIELD, null)
@@ -479,6 +545,7 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(hideHudRunnable)
+        handler.removeCallbacks(hideLoaderRunnable)
         webView.loadUrl("about:blank")
         webView.destroy()
         super.onDestroy()
