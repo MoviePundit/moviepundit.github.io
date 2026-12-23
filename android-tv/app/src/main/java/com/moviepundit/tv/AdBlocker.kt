@@ -64,12 +64,12 @@ object AdBlocker {
     private val STRICT_URL_PATTERNS: List<Regex> = listOf(
         Regex("([/.?&_-])(popunder|pop_under|clickunder|adserver|adservice|adbanner|adsense|adsterra|propeller|exoclick|monetag|juicyads|histats)([/.?&_-]|$)", RegexOption.IGNORE_CASE),
         Regex("([/.?&_-])(banner_ad|video_ad|preroll|midroll|vast\\.xml|vpaid|interstitial|push-notification|inpagepush)([/.?&_-]|$)", RegexOption.IGNORE_CASE),
-        Regex("([/.?&_-])(onclick|pop\\.js|ads\\.js|ad\\.js|popunder\\.js|fuckadblock|blockadblock|adblock)([/.?&_-]|$)", RegexOption.IGNORE_CASE)
+        Regex("([/.?&_-])(pop\\.js|ads\\.js|popunder\\.js)([/.?&_-]|$)", RegexOption.IGNORE_CASE)
     )
 
     private val SAFE_STREAM_HINTS: List<String> = listOf(
-        ".m3u8", ".ts", ".mp4", ".vtt", ".srt", "manifest", "master.txt", "playlist",
-        "subtitle", "tmdb.org", "themoviedb.org"
+        ".m3u8", ".m3u", ".mpd", ".ts", ".mp4", ".webm", ".mkv", ".vtt", ".srt",
+        "manifest", "master.txt", "playlist", "subtitle", "tmdb.org", "themoviedb.org"
     )
 
     fun isBlockedRequest(urlStr: String, mode: AdBlockMode): Boolean {
@@ -84,17 +84,16 @@ object AdBlocker {
         }
         val host = uri.host?.lowercase(Locale.US)?.removePrefix("www.") ?: return false
 
-        // Always allow actual HLS/MP4 video segments and subtitles
+        // Always allow actual HLS/MP4/DASH video segments and subtitles
         if (SAFE_STREAM_HINTS.any { lower.contains(it) }) return false
 
         // Layer 1A: Exact & subdomain match against ad/tracker blocklist
         if (matchesDomainSet(host, AD_DOMAINS)) return true
 
-        // Layer 1B: Suspicious TLD / path keywords in STRICT mode
+        // Layer 1B: Suspicious ad path keywords in STRICT mode
         if (mode == AdBlockMode.STRICT) {
             if (STRICT_URL_PATTERNS.any { it.containsMatchIn(lower) }) return true
-            if (lower.contains("/ad/") && !lower.contains("embed")) return true
-            if (lower.contains("?zone=") || lower.contains("&zoneid=") || lower.contains("clickid=")) return true
+            if (lower.contains("?zone=") || lower.contains("&zoneid=")) return true
         }
         return false
     }
@@ -132,12 +131,14 @@ object AdBlocker {
 
     private fun isKnownPlayerHost(host: String): Boolean {
         val roots = listOf(
-            "vidlink.pro", "vidsrc.cc", "vidsrc.to", "vidsrc.me", "vidsrc.xyz", "vidsrc.net",
+            "vidlink.pro", "vidsrc.sh", "vidsrc.cc", "vidsrc.to", "vidsrc.me", "vidsrc.xyz", "vidsrc.net",
             "vidsrc.in", "vidsrc.pm", "vidsrc.vip", "vidsrc.su", "vidsrcme.ru", "vidsrc-embed.ru",
-            "vidsrc-embed.su", "vidsrc.mov", "cloudnestra.com", "rcp.", "autoembed.cc",
-            "autoembed.co", "embed.su", "2embed.cc", "2embed.skin", "multiembed.mov",
-            "superembed.stream", "streambucket.net", "vidcloud", "rabbitstream", "megacloud",
-            "filemoon", "doodstream", "streamwish", "mixdrop", "mp4upload", "vidplay"
+            "vidsrc-embed.su", "vidsrc.mov", "cloudnestra.com", "rcp.", "autoembed.me", "autoembed.cc",
+            "autoembed.co", "vidfast.vc", "vidfast.pro", "embed.su", "2embed.cc", "2embed.skin",
+            "multiembed.mov", "streamingnow.mov", "superembed.stream", "streambucket.net",
+            "player.videasy.to", "videasy.net", "videostr.net", "vidcloud", "rabbitstream",
+            "megacloud", "dokicloud", "filemoon", "doodstream", "streamwish", "mixdrop",
+            "mp4upload", "vidplay", "embedmaster"
         )
         return roots.any { host.contains(it) }
     }

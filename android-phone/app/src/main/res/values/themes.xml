@@ -1,0 +1,18 @@
+<resources>
+    <style name="Theme.MoviePunditPhone" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/mp_bg</item>
+        <item name="android:colorBackground">@color/mp_bg</item>
+        <item name="android:statusBarColor">@color/mp_bg</item>
+        <item name="android:navigationBarColor">@color/mp_elevated</item>
+        <item name="colorPrimary">@color/mp_accent</item>
+        <item name="colorPrimaryDark">@color/mp_bg</item>
+        <item name="colorAccent">@color/mp_accent</item>
+        <item name="android:textColorPrimary">@color/mp_ink</item>
+        <item name="android:textColorSecondary">@color/mp_ink_secondary</item>
+    </style>
+
+    <style name="Theme.MoviePunditPhone.Fullscreen" parent="Theme.MoviePunditPhone">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+</resources>
