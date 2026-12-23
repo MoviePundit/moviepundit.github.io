@@ -2,6 +2,20 @@
   publish = "."
   command = ""
 
+# Reverse proxy TMDB API & images through Netlify edge servers
+# (Bypasses ISP blocks on api.themoviedb.org, e.g. Jio/Airtel in India)
+[[redirects]]
+  from = "/api/tmdb/*"
+  to = "https://api.themoviedb.org/3/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/img/*"
+  to = "https://image.tmdb.org/t/p/:splat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/google48c7c64359494fec.html"
   to = "/google48c7c64359494fec.html"

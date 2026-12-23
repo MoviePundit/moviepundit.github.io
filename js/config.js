@@ -12,9 +12,10 @@
     vidlinkProgress: 'vidLinkProgress',
   };
 
-  // Default TMDB v3 key already used in MoviePundit (can be overridden in Settings)
-  const DEFAULT_TMDB_API_KEY = 'c55ce2936efa3ff8cac71372ec193c9f';
+  // Default TMDB v3 key (can be overridden in Settings)
+  const DEFAULT_TMDB_API_KEY = '6bfb8e2d2933cc9cc5586ad5d076f34d';
   const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+  const TMDB_ALT_BASE_URL = 'https://api.tmdb.org/3';
   const TMDB_IMG_BASE = 'https://image.tmdb.org/t/p';
 
   /**
@@ -145,6 +146,7 @@
     return {
       tmdbApiKey: (saved.tmdbApiKey || '').trim() || DEFAULT_TMDB_API_KEY,
       customTmdbApiKey: (saved.tmdbApiKey || '').trim(),
+      customTmdbBaseUrl: (saved.tmdbBaseUrl || '').trim().replace(/\/+$/, ''),
       defaultProviderId,
       providers,
     };

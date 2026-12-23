@@ -668,6 +668,12 @@
         <input type="text" class="text-input" id="settingTmdbKey" value="${window.MPApi.escapeHtml(s.customTmdbApiKey)}" placeholder="Enter your TMDB v3 API key…">
       </div>
 
+      <div class="settings-group">
+        <h3>TMDB API Proxy / Mirror URL (Optional)</h3>
+        <p>On Netlify, <code>/api/tmdb</code> is auto-used to bypass ISP blocks (e.g. Jio/Airtel in India). Override only if you host your own proxy (e.g. <code>https://your-site.netlify.app/api/tmdb</code>).</p>
+        <input type="url" class="text-input" id="settingTmdbBaseUrl" value="${window.MPApi.escapeHtml(s.customTmdbBaseUrl)}" placeholder="Auto (recommended)">
+      </div>
+
       <div class="settings-footer">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-ghost btn-sm" id="resetSettingsBtn" type="button">Reset Defaults</button>
@@ -698,19 +704,28 @@
       window.MPConfig.saveSettings({
         defaultProviderId: $('settingDefaultProvider').value,
         tmdbApiKey: $('settingTmdbKey').value.trim(),
+        tmdbBaseUrl: $('settingTmdbBaseUrl').value.trim(),
         providerOverrides: overrides,
       });
       window.MPApi.clearCache();
       window.MPPlayer.refreshProviders();
+      state.homeLoaded = false;
+      state.movies.loaded = false;
+      state.tv.loaded = false;
       closeSettingsModal();
-      toast('Settings saved');
+      handleRoute();
+      toast('Settings saved — refreshing catalog…');
     });
 
     $('resetSettingsBtn').addEventListener('click', () => {
       window.MPConfig.resetSettings();
       window.MPApi.clearCache();
       window.MPPlayer.refreshProviders();
+      state.homeLoaded = false;
+      state.movies.loaded = false;
+      state.tv.loaded = false;
       closeSettingsModal();
+      handleRoute();
       toast('Defaults restored');
     });
 

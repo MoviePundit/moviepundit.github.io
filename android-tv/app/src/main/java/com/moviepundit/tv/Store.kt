@@ -14,7 +14,7 @@ object Store {
     private const val KEY_WATCHLIST = "watchlist"
     private const val KEY_HISTORY = "history"
 
-    const val DEFAULT_TMDB_KEY = "c55ce2936efa3ff8cac71372ec193c9f"
+    const val DEFAULT_TMDB_KEY = "6bfb8e2d2933cc9cc5586ad5d076f34d"
 
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)

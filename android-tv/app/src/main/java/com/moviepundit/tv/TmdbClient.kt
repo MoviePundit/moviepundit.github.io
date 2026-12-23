@@ -14,40 +14,58 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 object TmdbClient {
-    private const val BASE = "https://api.themoviedb.org/3"
+    private val BASES = listOf("https://api.themoviedb.org/3", "https://api.tmdb.org/3")
     private val executor = Executors.newFixedThreadPool(4)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val cache = ConcurrentHashMap<String, Pair<Long, String>>()
+    @Volatile private var preferredBase: String? = null
     private const val TTL_MS = 5 * 60 * 1000L
 
     fun clearCache() {
         cache.clear()
+        preferredBase = null
     }
 
     private fun fetchJson(ctx: Context, path: String, query: String = ""): JSONObject {
         val key = Store.getTmdbKey(ctx)
         val sep = if (query.isEmpty()) "" else "&$query"
-        val urlStr = "$BASE$path?api_key=${URLEncoder.encode(key, "UTF-8")}&language=en-US$sep"
+        val cacheKey = "$key|$path|$sep"
 
-        val cached = cache[urlStr]
+        val cached = cache[cacheKey]
         if (cached != null && System.currentTimeMillis() - cached.first < TTL_MS) {
             return JSONObject(cached.second)
         }
 
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 10000
-            requestMethod = "GET"
+        val candidates = buildList {
+            preferredBase?.let { add(it) }
+            addAll(BASES)
+        }.distinct()
+
+        var lastErr: Exception? = null
+        for (base in candidates) {
+            val urlStr = "$base$path?api_key=${URLEncoder.encode(key, "UTF-8")}&language=en-US$sep"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 8000
+                requestMethod = "GET"
+            }
+            try {
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    lastErr = RuntimeException("TMDB HTTP $code at $base")
+                    continue
+                }
+                val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+                preferredBase = base
+                cache[cacheKey] = System.currentTimeMillis() to body
+                return JSONObject(body)
+            } catch (e: Exception) {
+                lastErr = e
+            } finally {
+                conn.disconnect()
+            }
         }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw RuntimeException("TMDB HTTP $code")
-            val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-            cache[urlStr] = System.currentTimeMillis() to body
-            return JSONObject(body)
-        } finally {
-            conn.disconnect()
-        }
+        throw (lastErr ?: RuntimeException("Could not reach TMDB"))
     }
 
     fun fetchListAsync(
