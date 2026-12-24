@@ -44,13 +44,31 @@
         android:background="@drawable/tv_cursor"
         android:visibility="gone" />
 
-    <!-- Remote-Friendly Overlay HUD (auto-hides) -->
+    <!-- Native Player Ready Floating Chip -->
+    <Button
+        android:id="@+id/btnOpenNativeChip"
+        style="@style/Widget.AppCompat.Button.Borderless"
+        android:layout_width="wrap_content"
+        android:layout_height="38dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="18dp"
+        android:background="@drawable/tv_button_selector"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="▶  Native Player"
+        android:textAllCaps="false"
+        android:textColor="@color/mp_ink"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- Remote-Friendly Overlay HUD (auto-hidden on open; press MENU or hold BACK) -->
     <LinearLayout
         android:id="@+id/playerHud"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:visibility="visible">
+        android:visibility="gone">
 
         <!-- Top HUD Bar -->
         <LinearLayout

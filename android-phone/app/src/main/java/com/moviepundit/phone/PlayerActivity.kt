@@ -286,13 +286,18 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun setupHudButtons() {
         findViewById<Button>(R.id.hudBack).setOnClickListener { finish() }
-        findViewById<Button>(R.id.hudReload).setOnClickListener { loadActiveStream() }
+        findViewById<Button>(R.id.hudReload).setOnClickListener {
+            setHudVisible(false)
+            loadActiveStream()
+        }
         findViewById<Button>(R.id.hudHide).setOnClickListener { setHudVisible(false) }
+        hud.setOnClickListener { setHudVisible(false) }
         btnToggleHud.setOnClickListener { setHudVisible(true) }
 
         findViewById<Button>(R.id.hudNextServer).setOnClickListener {
             activeProviderIndex = (activeProviderIndex + 1) % providers.size
             renderServerChips()
+            setHudVisible(false)
             loadActiveStream()
             Toast.makeText(this, "Server: ${providers[activeProviderIndex].name}", Toast.LENGTH_SHORT).show()
         }
@@ -302,6 +307,7 @@ class PlayerActivity : AppCompatActivity() {
             Store.setAdBlockMode(this, adBlockMode)
             updateAdShieldLabel()
             Toast.makeText(this, "Ad-Blocker: ${adBlockMode.label}", Toast.LENGTH_SHORT).show()
+            setHudVisible(false)
             loadActiveStream()
         }
 
@@ -312,15 +318,18 @@ class PlayerActivity : AppCompatActivity() {
                 if (episode > 1) {
                     episode -= 1
                     updateHeaderText()
+                    setHudVisible(false)
                     loadActiveStream()
                 }
             }
             hudNextEp.setOnClickListener {
                 episode += 1
                 updateHeaderText()
+                setHudVisible(false)
                 loadActiveStream()
             }
         }
+        setHudVisible(false)
     }
 
     private fun setHudVisible(visible: Boolean) {
@@ -329,6 +338,8 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun renderServerChips() {
+        val activeProvider = providers[activeProviderIndex]
+        btnToggleHud.text = "${activeProvider.name} ▾"
         hudServerRow.removeAllViews()
         val h = (32 * resources.displayMetrics.density).toInt()
         providers.forEachIndexed { idx, p ->
@@ -347,6 +358,7 @@ class PlayerActivity : AppCompatActivity() {
                 setOnClickListener {
                     activeProviderIndex = idx
                     renderServerChips()
+                    setHudVisible(false)
                     loadActiveStream()
                 }
             }

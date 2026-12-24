@@ -10,6 +10,7 @@ object Store {
     private const val KEY_TMDB = "tmdb_api_key"
     private const val KEY_DEFAULT_PROVIDER = "default_provider"
     private const val KEY_ADBLOCK_MODE = "adblock_mode"
+    private const val KEY_AUTO_NATIVE_PLAYER = "auto_native_player"
     private const val KEY_PROVIDER_OVERRIDES = "provider_overrides"
     private const val KEY_WATCHLIST = "watchlist"
     private const val KEY_HISTORY = "history"
@@ -157,11 +158,19 @@ object Store {
         prefs(ctx).edit().putString(KEY_ADBLOCK_MODE, mode.name).apply()
     }
 
+    fun isAutoNativePlayerEnabled(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_AUTO_NATIVE_PLAYER, true)
+
+    fun setAutoNativePlayerEnabled(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_AUTO_NATIVE_PLAYER, enabled).apply()
+    }
+
     fun resetSettings(ctx: Context) {
         prefs(ctx).edit()
             .remove(KEY_TMDB)
             .remove(KEY_DEFAULT_PROVIDER)
             .remove(KEY_ADBLOCK_MODE)
+            .remove(KEY_AUTO_NATIVE_PLAYER)
             .remove(KEY_PROVIDER_OVERRIDES)
             .apply()
         TmdbClient.clearCache()

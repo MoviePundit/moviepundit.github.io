@@ -1,6 +1,7 @@
 package com.moviepundit.tv
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
@@ -34,9 +35,15 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Fullscreen, remote-friendly, multi-server video player for Android TV
- * with built-in 3-layer ad/popup/redirect blocking and a virtual D-pad air-mouse cursor.
+ * with built-in 3-layer ad/popup/redirect blocking, auto-enabled D-pad air-mouse cursor,
+ * and automatic HLS/DASH/MP4 stream sniffing for native Media3 / ExoPlayer handoff.
  */
 class PlayerActivity : AppCompatActivity() {
+
+    private companion object {
+        const val DESKTOP_UA =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+    }
 
     private lateinit var webView: WebView
     private lateinit var loadingView: View
@@ -50,6 +57,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var hudNextEp: Button
     private lateinit var hudServerRow: LinearLayout
     private lateinit var virtualCursor: View
+    private lateinit var btnOpenNativeChip: Button
 
     private lateinit var providers: List<StreamProvider>
     private var activeProviderIndex = 0
@@ -57,13 +65,16 @@ class PlayerActivity : AppCompatActivity() {
     private var season = 1
     private var episode = 1
     private var activeHost = ""
+    private var currentEmbedUrl = ""
     private var adBlockMode = AdBlockMode.STRICT
     private val blockedCount = AtomicInteger(0)
+    private val sniffer = StreamSniffer.Session()
 
     private var cursorMode = false
     private var cursorX = 640f
     private var cursorY = 360f
     private val cursorStep = 34f
+    private var backLongPressed = false
 
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
@@ -74,6 +85,21 @@ class PlayerActivity : AppCompatActivity() {
     }
     private val hideLoaderRunnable = Runnable {
         if (!isFinishing) loadingView.visibility = View.GONE
+    }
+    private val pendingHandoffRunnable = Runnable {
+        if (!isFinishing && Store.isAutoNativePlayerEnabled(this) && !sniffer.handedOff) {
+            launchNativePlayer()
+        }
+    }
+    private val backLongPressRunnable = Runnable {
+        backLongPressed = true
+        if (hud.visibility == View.VISIBLE) {
+            hud.visibility = View.GONE
+            toggleCursorMode(true, silent = true)
+        } else {
+            toggleCursorMode(false, silent = true)
+            showHud()
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -95,6 +121,8 @@ class PlayerActivity : AppCompatActivity() {
         hudNextEp = findViewById(R.id.hudNextEp)
         hudServerRow = findViewById(R.id.hudServerRow)
         virtualCursor = findViewById(R.id.virtualCursor)
+        btnOpenNativeChip = findViewById(R.id.btnOpenNativeChip)
+        btnOpenNativeChip.setOnClickListener { launchNativePlayer() }
 
         mediaItem = MediaItem(
             id = intent.getIntExtra("id", 0),
@@ -118,6 +146,9 @@ class PlayerActivity : AppCompatActivity() {
         updateHeaderText()
         updateAdShieldLabel()
         loadActiveStream()
+        // Auto-hide server menu and enable cursor mode so Play is one OK click away
+        webView.post { toggleCursorMode(true, silent = true) }
+        Toast.makeText(this, "Cursor ready · Press MENU or hold BACK for servers", Toast.LENGTH_SHORT).show()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -191,6 +222,10 @@ class PlayerActivity : AppCompatActivity() {
                 if (AdBlocker.isBlockedRequest(url, adBlockMode)) {
                     incrementBlocked()
                     return AdBlocker.emptyResponse()
+                }
+                val candidate = sniffer.inspect(request, currentEmbedUrl, DESKTOP_UA)
+                if (candidate != null) {
+                    runOnUiThread { onStreamDetected(candidate) }
                 }
                 return super.shouldInterceptRequest(view, request)
             }
@@ -375,6 +410,10 @@ class PlayerActivity : AppCompatActivity() {
         val provider = providers[activeProviderIndex]
         val startAt = Store.getSavedStartSeconds(this, mediaItem.id, mediaItem.mediaType, season, episode)
         val url = provider.buildUrl(mediaItem.mediaType, mediaItem.id, season, episode, startAt)
+        currentEmbedUrl = url
+        sniffer.reset()
+        handler.removeCallbacks(pendingHandoffRunnable)
+        btnOpenNativeChip.visibility = View.GONE
         activeHost = try {
             Uri.parse(url).host.orEmpty()
         } catch (_: Exception) {
@@ -384,10 +423,59 @@ class PlayerActivity : AppCompatActivity() {
         updateAdShieldLabel()
         loadingText.text = "Connecting to ${provider.name}…"
         loadingView.visibility = View.VISIBLE
+        handler.removeCallbacks(hideLoaderRunnable)
+        handler.postDelayed(hideLoaderRunnable, 6000)
         Store.upsertHistory(this, mediaItem.copy(season = season, episode = episode))
         updateHeaderText()
-        webView.loadUrl(url)
+        webView.loadUrl(url, mapOf("Referer" to "https://moviepundit.github.io/"))
         scheduleHideHud()
+    }
+
+    private fun onStreamDetected(candidate: StreamSniffer.StreamCandidate) {
+        if (isFinishing) return
+        btnOpenNativeChip.visibility = View.VISIBLE
+        btnOpenNativeChip.text = "▶  Native (${candidate.kind.name})"
+        if (Store.isAutoNativePlayerEnabled(this) && !sniffer.handedOff) {
+            handler.removeCallbacks(pendingHandoffRunnable)
+            // Manifests (HLS/DASH) beat plain files; wait 1.5s on MP4 so a manifest arriving late wins
+            val delayMs = if (candidate.kind == StreamSniffer.StreamKind.FILE) 1500L else 250L
+            handler.postDelayed(pendingHandoffRunnable, delayMs)
+        }
+    }
+
+    private fun launchNativePlayer() {
+        val c = sniffer.bestCandidate ?: return
+        if (sniffer.handedOff) return
+        sniffer.handedOff = true
+        handler.removeCallbacks(pendingHandoffRunnable)
+        val subUrls = ArrayList<String>()
+        val subLabels = ArrayList<String>()
+        val subMimes = ArrayList<String>()
+        sniffer.subtitles.forEach {
+            subUrls.add(it.url)
+            subLabels.add(it.label)
+            subMimes.add(it.mimeType)
+        }
+        startActivity(Intent(this, NativePlayerActivity::class.java).apply {
+            putExtra("streamUrl", c.url)
+            putExtra("mimeType", c.kind.mimeType)
+            putExtra("referer", c.referer)
+            putExtra("origin", c.origin)
+            putExtra("userAgent", c.userAgent)
+            putExtra("cookie", c.cookie)
+            putStringArrayListExtra("subtitleUrls", subUrls)
+            putStringArrayListExtra("subtitleLabels", subLabels)
+            putStringArrayListExtra("subtitleMimes", subMimes)
+            putExtra("id", mediaItem.id)
+            putExtra("mediaType", mediaItem.mediaType)
+            putExtra("title", mediaItem.title)
+            putExtra("posterPath", mediaItem.posterPath)
+            putExtra("backdropPath", mediaItem.backdropPath)
+            putExtra("releaseDate", mediaItem.releaseDate)
+            putExtra("voteAverage", mediaItem.voteAverage)
+            putExtra("season", season)
+            putExtra("episode", episode)
+        })
     }
 
     private fun updateHeaderText() {
@@ -417,7 +505,7 @@ class PlayerActivity : AppCompatActivity() {
         hudAdBlock.setTextColor(ContextCompat.getColor(this, color))
     }
 
-    private fun toggleCursorMode(enable: Boolean) {
+    private fun toggleCursorMode(enable: Boolean, silent: Boolean = false) {
         cursorMode = enable
         hudCursor.isSelected = enable
         if (enable) {
@@ -427,7 +515,9 @@ class PlayerActivity : AppCompatActivity() {
             cursorY = (webView.height.takeIf { it > 0 } ?: 720) / 2f
             updateCursorPosition()
             virtualCursor.visibility = View.VISIBLE
-            Toast.makeText(this, "Cursor ON: Arrows move · OK clicks · Back exits", Toast.LENGTH_SHORT).show()
+            if (!silent) {
+                Toast.makeText(this, "Cursor ON: Arrows move · OK clicks · Hold BACK for servers", Toast.LENGTH_SHORT).show()
+            }
         } else {
             virtualCursor.visibility = View.GONE
         }
@@ -454,6 +544,13 @@ class PlayerActivity : AppCompatActivity() {
         up.recycle()
     }
 
+    private fun forwardMediaCommand(js: String) {
+        webView.evaluateJavascript(
+            "(function(){var v=document.querySelector('video');if(!v)return;$js})();",
+            null
+        )
+    }
+
     private fun showHud() {
         hud.visibility = View.VISIBLE
         if (hudServerRow.childCount > activeProviderIndex) {
@@ -468,10 +565,61 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            val code = event.keyCode
+        val code = event.keyCode
 
-            // Cursor air-mouse navigation mode
+        // Long-press BACK (500ms) toggles server HUD on remotes without a MENU key (Mi Box, Fire TV, Chromecast)
+        if (code == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                backLongPressed = false
+                handler.postDelayed(backLongPressRunnable, 500)
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_UP) {
+                handler.removeCallbacks(backLongPressRunnable)
+                if (backLongPressed) {
+                    backLongPressed = false
+                    return true
+                }
+                if (hud.visibility == View.VISIBLE) {
+                    hud.visibility = View.GONE
+                    handler.removeCallbacks(hideHudRunnable)
+                    toggleCursorMode(true, silent = true)
+                    return true
+                }
+                finish()
+                return true
+            }
+            return true
+        }
+
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            // Hardware media keys work in both WebView & Cursor modes
+            when (code) {
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                    forwardMediaCommand("if(v.paused)v.play();else v.pause();")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                    forwardMediaCommand("v.currentTime=Math.min(v.duration||99999,v.currentTime+10);")
+                    return true
+                }
+                KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                    forwardMediaCommand("v.currentTime=Math.max(0,v.currentTime-10);")
+                    return true
+                }
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO -> {
+                    if (hud.visibility == View.VISIBLE) {
+                        hud.visibility = View.GONE
+                        toggleCursorMode(true, silent = true)
+                    } else {
+                        toggleCursorMode(false, silent = true)
+                        showHud()
+                    }
+                    return true
+                }
+            }
+
+            // Cursor air-mouse navigation mode (auto-enabled on open)
             if (cursorMode) {
                 when (code) {
                     KeyEvent.KEYCODE_DPAD_LEFT -> { cursorX -= cursorStep; updateCursorPosition(); return true }
@@ -479,37 +627,16 @@ class PlayerActivity : AppCompatActivity() {
                     KeyEvent.KEYCODE_DPAD_UP -> { cursorY -= cursorStep; updateCursorPosition(); return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { cursorY += cursorStep; updateCursorPosition(); return true }
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { dispatchTapAtCursor(); return true }
-                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU -> { toggleCursorMode(false); showHud(); return true }
                 }
-            }
-
-            // Summon/reset HUD auto-hide with remote keys
-            if (code == KeyEvent.KEYCODE_MENU || code == KeyEvent.KEYCODE_INFO) {
-                if (hud.visibility == View.VISIBLE) hud.visibility = View.GONE else showHud()
-                return true
             }
 
             if (hud.visibility != View.VISIBLE) {
-                when (code) {
-                    KeyEvent.KEYCODE_DPAD_UP,
-                    KeyEvent.KEYCODE_DPAD_DOWN,
-                    KeyEvent.KEYCODE_DPAD_CENTER,
-                    KeyEvent.KEYCODE_ENTER -> {
-                        showHud()
-                        return true
-                    }
-                    KeyEvent.KEYCODE_BACK -> {
-                        finish()
-                        return true
-                    }
+                if (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    showHud()
+                    return true
                 }
             } else {
                 scheduleHideHud()
-                if (code == KeyEvent.KEYCODE_BACK) {
-                    hud.visibility = View.GONE
-                    handler.removeCallbacks(hideHudRunnable)
-                    return true
-                }
             }
         }
         return super.dispatchKeyEvent(event)
@@ -553,6 +680,8 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacks(hideHudRunnable)
         handler.removeCallbacks(hideLoaderRunnable)
+        handler.removeCallbacks(pendingHandoffRunnable)
+        handler.removeCallbacks(backLongPressRunnable)
         webView.loadUrl("about:blank")
         webView.destroy()
         super.onDestroy()

@@ -62,6 +62,35 @@
             style="@style/Widget.AppCompat.Button.Borderless"
             android:layout_width="wrap_content"
             android:layout_height="42dp"
+            android:layout_marginBottom="18dp"
+            android:background="@drawable/tv_button_selector"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:textAllCaps="false"
+            android:textColor="@color/mp_green"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Native ExoPlayer Handoff"
+            android:textColor="@color/mp_ink"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:text="Automatically opens detected HLS/DASH/MP4 streams in native ExoPlayer for smooth D-pad seeking."
+            android:textColor="@color/mp_ink_secondary"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnAutoNativePlayer"
+            style="@style/Widget.AppCompat.Button.Borderless"
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
             android:layout_marginBottom="22dp"
             android:background="@drawable/tv_button_selector"
             android:paddingStart="20dp"
