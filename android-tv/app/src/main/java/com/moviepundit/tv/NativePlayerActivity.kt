@@ -1,6 +1,8 @@
 package com.moviepundit.tv
 
+import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +25,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
@@ -30,20 +33,30 @@ import androidx.media3.ui.PlayerView
 /**
  * Native Media3 / ExoPlayer activity for Android TV.
  * Receives a sniffed HLS/DASH/MP4 stream + exact WebView headers (Referer, Origin, Cookie, UA)
- * for smooth hardware decoding, locked A/V sync, and effortless D-pad forward/backward seeking.
+ * with low-RAM buffering tuned for Google TV / Fire TV sticks, plus in-player Server, Quality,
+ * and Subtitle/Audio pickers.
  */
 @OptIn(UnstableApi::class)
 class NativePlayerActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_SWITCH_PROVIDER_INDEX = "switchProviderIndex"
+        private const val TARGET_BUFFER_BYTES = 16 * 1024 * 1024 // 16 MB cap for low-RAM Google TV
+    }
 
     private lateinit var playerView: PlayerView
     private lateinit var topBar: View
     private lateinit var seekBadge: TextView
     private lateinit var bufferingView: ProgressBar
+    private lateinit var btnQuality: Button
+    private lateinit var btnServer: Button
 
     private var player: ExoPlayer? = null
     private var mediaItem: MediaItem = MediaItem(0, "movie", "Untitled")
     private var season = 1
     private var episode = 1
+    private var activeProviderIndex = 0
+    private var providers: List<StreamProvider> = emptyList()
     private var fallbackNotified = false
 
     private val handler = Handler(Looper.getMainLooper())
@@ -58,6 +71,8 @@ class NativePlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Free poster bitmap cache before allocating hardware video buffers on low-RAM Google TV
+        ImageLoader.clear()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContentView(R.layout.activity_native_player)
         hideSystemUi()
@@ -66,6 +81,8 @@ class NativePlayerActivity : AppCompatActivity() {
         topBar = findViewById(R.id.nativeTopBar)
         seekBadge = findViewById(R.id.nativeSeekBadge)
         bufferingView = findViewById(R.id.nativeBuffering)
+        btnQuality = findViewById(R.id.btnNativeQuality)
+        btnServer = findViewById(R.id.btnNativeServer)
 
         val streamUrl = intent.getStringExtra("streamUrl").orEmpty()
         if (streamUrl.isBlank()) {
@@ -82,6 +99,10 @@ class NativePlayerActivity : AppCompatActivity() {
         val subtitleLabels = intent.getStringArrayListExtra("subtitleLabels") ?: arrayListOf()
         val subtitleMimes = intent.getStringArrayListExtra("subtitleMimes") ?: arrayListOf()
 
+        providers = Store.getEnabledProviders(this)
+        activeProviderIndex = intent.getIntExtra("providerIndex", 0)
+            .coerceIn(0, (providers.size - 1).coerceAtLeast(0))
+
         mediaItem = MediaItem(
             id = intent.getIntExtra("id", 0),
             mediaType = intent.getStringExtra("mediaType") ?: "movie",
@@ -94,9 +115,17 @@ class NativePlayerActivity : AppCompatActivity() {
         season = intent.getIntExtra("season", 1)
         episode = intent.getIntExtra("episode", 1)
 
+        val serverName = providers.getOrNull(activeProviderIndex)?.name ?: "Server"
         findViewById<TextView>(R.id.nativeTitle).text =
-            if (mediaItem.mediaType == "tv") "${mediaItem.title}  ·  S$season E$episode" else mediaItem.title
+            if (mediaItem.mediaType == "tv") {
+                "${mediaItem.title}  ·  S$season E$episode  ·  $serverName"
+            } else {
+                "${mediaItem.title}  ·  $serverName"
+            }
+        btnServer.text = "Server: $serverName"
 
+        btnServer.setOnClickListener { showServerDialog() }
+        btnQuality.setOnClickListener { showQualityDialog() }
         findViewById<Button>(R.id.btnNativeTracks).setOnClickListener { showTrackDialog() }
         findViewById<Button>(R.id.btnNativeWebFallback).setOnClickListener { finish() }
 
@@ -127,6 +156,13 @@ class NativePlayerActivity : AppCompatActivity() {
             .setReadTimeoutMs(15_000)
             .setDefaultRequestProperties(headers)
 
+        // Slim buffer budget tuned for low-RAM Google TV / Fire TV sticks
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 25_000, 2_000, 4_000)
+            .setTargetBufferBytes(TARGET_BUFFER_BYTES)
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+
         val subs = subtitleUrls.mapIndexed { idx, sUrl ->
             val label = subtitleLabels.getOrNull(idx) ?: "Subtitle ${idx + 1}"
             val sMime = subtitleMimes.getOrNull(idx) ?: MimeTypes.TEXT_VTT
@@ -145,6 +181,7 @@ class NativePlayerActivity : AppCompatActivity() {
 
         val exo = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            .setLoadControl(loadControl)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
@@ -203,7 +240,90 @@ class NativePlayerActivity : AppCompatActivity() {
     private fun showTopBarBriefly() {
         topBar.visibility = View.VISIBLE
         handler.removeCallbacks(hideTopBarRunnable)
-        handler.postDelayed(hideTopBarRunnable, 4500)
+        handler.postDelayed(hideTopBarRunnable, 5500)
+    }
+
+    private fun showServerDialog() {
+        if (providers.isEmpty()) return
+        val labels = providers.mapIndexed { idx, p ->
+            val mark = if (idx == activeProviderIndex) " ✓" else ""
+            "${p.name} · ${p.tag}$mark"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Switch Server")
+            .setItems(labels) { _, which ->
+                if (which != activeProviderIndex) {
+                    saveProgress()
+                    setResult(
+                        Activity.RESULT_OK,
+                        Intent().putExtra(EXTRA_SWITCH_PROVIDER_INDEX, which)
+                    )
+                    finish()
+                }
+            }
+            .show()
+    }
+
+    private fun showQualityDialog() {
+        val exo = player ?: return
+        val hasVideoOverride = exo.trackSelectionParameters.overrides.values
+            .any { it.type == C.TRACK_TYPE_VIDEO }
+
+        val labels = mutableListOf<String>()
+        val actions = mutableListOf<() -> Unit>()
+
+        labels.add(if (!hasVideoOverride) "Auto (Adaptive) ✓" else "Auto (Adaptive)")
+        actions.add {
+            exo.trackSelectionParameters = exo.trackSelectionParameters
+                .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                .build()
+            btnQuality.text = "Quality: Auto"
+        }
+
+        val candidates = mutableListOf<Triple<Int, String, () -> Unit>>()
+        exo.currentTracks.groups.forEach { group ->
+            if (group.type == C.TRACK_TYPE_VIDEO) {
+                for (i in 0 until group.length) {
+                    if (!group.isTrackSupported(i)) continue
+                    val fmt = group.getTrackFormat(i)
+                    val h = fmt.height
+                    val w = fmt.width
+                    val resLabel = when {
+                        h > 0 -> "${h}p"
+                        w > 0 -> "${w}w"
+                        else -> "Video ${i + 1}"
+                    }
+                    val mbps = if (fmt.bitrate > 0) String.format(" · %.1f Mbps", fmt.bitrate / 1_000_000.0) else ""
+                    val selected = if (hasVideoOverride && group.isTrackSelected(i)) " ✓" else ""
+                    val sortKey = if (h > 0) h * 10000 + (fmt.bitrate / 1000) else fmt.bitrate
+                    val label = "$resLabel$mbps$selected"
+                    candidates.add(Triple(sortKey, label) {
+                        exo.trackSelectionParameters = exo.trackSelectionParameters
+                            .buildUpon()
+                            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, i))
+                            .build()
+                        btnQuality.text = "Quality: $resLabel"
+                    })
+                }
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            Toast.makeText(this, "Only one video quality available for this stream", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        candidates.sortedByDescending { it.first }.forEach { (_, label, action) ->
+            labels.add(label)
+            actions.add(action)
+        }
+
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("Video Quality")
+            .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
+            .show()
     }
 
     private fun showTrackDialog() {
@@ -280,7 +400,7 @@ class NativePlayerActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_UP -> {
                     if (topBar.visibility != View.VISIBLE) {
                         showTopBarBriefly()
-                        findViewById<Button>(R.id.btnNativeTracks).requestFocus()
+                        btnServer.requestFocus()
                         return true
                     }
                 }
@@ -292,7 +412,8 @@ class NativePlayerActivity : AppCompatActivity() {
                     }
                 }
                 KeyEvent.KEYCODE_MENU -> {
-                    showTrackDialog()
+                    showTopBarBriefly()
+                    btnQuality.requestFocus()
                     return true
                 }
                 KeyEvent.KEYCODE_BACK -> {
@@ -329,6 +450,13 @@ class NativePlayerActivity : AppCompatActivity() {
                     )
             }
         } catch (_: Exception) {
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_MODERATE) {
+            ImageLoader.clear()
         }
     }
 

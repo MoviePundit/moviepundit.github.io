@@ -14,12 +14,18 @@ import java.util.concurrent.Executors
  * Tiny LRU bitmap loader so the TV APK stays ultra-light with zero third-party image libraries.
  */
 object ImageLoader {
-    private val maxKb = (Runtime.getRuntime().maxMemory() / 1024L / 8L).toInt().coerceAtLeast(8 * 1024)
+    private val maxKb = (Runtime.getRuntime().maxMemory() / 1024L / 10L)
+        .toInt()
+        .coerceIn(4 * 1024, 10 * 1024)
     private val cache = object : LruCache<String, Bitmap>(maxKb) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
-    private val executor = Executors.newFixedThreadPool(4)
+    private val executor = Executors.newFixedThreadPool(3)
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun clear() {
+        cache.evictAll()
+    }
 
     fun load(url: String, target: ImageView, reqWidth: Int = 342) {
         target.tag = url
