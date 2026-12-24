@@ -160,25 +160,68 @@
     nowPlayingMovies: (page = 1) => request('/movie/now_playing', { page }),
     popularTv: (page = 1) => request('/tv/popular', { page }),
     topRatedTv: (page = 1) => request('/tv/top_rated', { page }),
-    discoverMovies: ({ page = 1, genre = '', sort = 'popularity.desc', language = '' } = {}) =>
-      request('/discover/movie', {
+    discoverMovies: ({
+      page = 1,
+      genre = '',
+      sort = 'popularity.desc',
+      language = '',
+      originCountry = '',
+      year = '',
+      yearGte = '',
+      yearLte = '',
+      minRating = '',
+      includeAdult = false,
+    } = {}) => {
+      const hasNarrowFilter = Boolean(language || originCountry || year || yearGte || yearLte || includeAdult);
+      const minVotes =
+        sort === 'vote_average.desc' ? (hasNarrowFilter ? 25 : 200) : (minRating ? 20 : undefined);
+      return request('/discover/movie', {
         page,
         with_genres: genre,
         sort_by: sort,
         with_original_language: language,
-        'vote_count.gte': sort === 'vote_average.desc' ? 250 : undefined,
-      }),
-    discoverTv: ({ page = 1, genre = '', sort = 'popularity.desc' } = {}) =>
-      request('/discover/tv', {
+        with_origin_country: originCountry,
+        primary_release_year: year,
+        'primary_release_date.gte': yearGte ? `${yearGte}-01-01` : '',
+        'primary_release_date.lte': yearLte ? `${yearLte}-12-31` : '',
+        'vote_average.gte': minRating,
+        'vote_count.gte': minVotes,
+        include_adult: includeAdult ? 'true' : 'false',
+      });
+    },
+    discoverTv: ({
+      page = 1,
+      genre = '',
+      sort = 'popularity.desc',
+      language = '',
+      originCountry = '',
+      year = '',
+      yearGte = '',
+      yearLte = '',
+      minRating = '',
+      includeAdult = false,
+    } = {}) => {
+      const hasNarrowFilter = Boolean(language || originCountry || year || yearGte || yearLte || includeAdult);
+      const minVotes =
+        sort === 'vote_average.desc' ? (hasNarrowFilter ? 20 : 120) : (minRating ? 15 : undefined);
+      return request('/discover/tv', {
         page,
         with_genres: genre,
         sort_by: sort,
-        'vote_count.gte': sort === 'vote_average.desc' ? 150 : undefined,
-      }),
+        with_original_language: language,
+        with_origin_country: originCountry,
+        first_air_date_year: year,
+        'first_air_date.gte': yearGte ? `${yearGte}-01-01` : '',
+        'first_air_date.lte': yearLte ? `${yearLte}-12-31` : '',
+        'vote_average.gte': minRating,
+        'vote_count.gte': minVotes,
+        include_adult: includeAdult ? 'true' : 'false',
+      });
+    },
     movieGenres: () => request('/genre/movie/list'),
     tvGenres: () => request('/genre/tv/list'),
-    searchMulti: (query, page = 1) =>
-      request('/search/multi', { query, page, include_adult: false }),
+    searchMulti: (query, page = 1, includeAdult = false) =>
+      request('/search/multi', { query, page, include_adult: includeAdult ? 'true' : 'false' }),
     getDetails: (type, id) =>
       request(`/${type}/${id}`, {
         append_to_response: 'credits,videos,similar,external_ids',
