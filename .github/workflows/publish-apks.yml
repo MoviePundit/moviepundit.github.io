@@ -47,32 +47,53 @@ jobs:
         run: gradle -p android-phone assembleDebug --no-daemon
 
       - name: Stage APK assets
+        env:
+          VERSION: v1.0.${{ github.run_number }}
         run: |
-          mkdir -p dist
-          cp android-tv/app/build/outputs/apk/debug/app-debug.apk dist/MoviePundit-TV.apk
-          cp android-phone/app/build/outputs/apk/debug/app-debug.apk dist/MoviePundit-Phone.apk
-          ls -lh dist/
+          mkdir -p dist dist-latest
+          cp android-tv/app/build/outputs/apk/debug/app-debug.apk "dist/MoviePundit-TV-${VERSION}.apk"
+          cp android-phone/app/build/outputs/apk/debug/app-debug.apk "dist/MoviePundit-Phone-${VERSION}.apk"
+          cp android-tv/app/build/outputs/apk/debug/app-debug.apk dist-latest/MoviePundit-TV.apk
+          cp android-phone/app/build/outputs/apk/debug/app-debug.apk dist-latest/MoviePundit-Phone.apk
+          ls -lh dist/ dist-latest/
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MoviePundit-APKs
+          name: MoviePundit-APKs-v1.0.${{ github.run_number }}
           path: dist/*.apk
           retention-days: 30
 
-      - name: Publish to GitHub Release (latest)
+      - name: Publish versioned GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: MoviePundit v1.0.${{ github.run_number }} (TV & Phone)
+          body: |
+            Automatically built from commit `${{ github.sha }}` on `${{ github.ref_name }}` (build #${{ github.run_number }}).
+
+            ### Downloads
+            - **MoviePundit-TV-v1.0.${{ github.run_number }}.apk** — Lightweight D-pad remote-friendly Android TV / Fire TV app with native Media3 player, quality/server pickers, virtual air-mouse cursor, and 3-layer Ad & Popup Blocker.
+            - **MoviePundit-Phone-v1.0.${{ github.run_number }}.apk** — Lightweight touch-friendly Android Phone app with bottom navigation, rotatable fullscreen player, expandable server menu, and 3-layer Ad & Popup Blocker.
+          files: |
+            dist/MoviePundit-TV-v1.0.${{ github.run_number }}.apk
+            dist/MoviePundit-Phone-v1.0.${{ github.run_number }}.apk
+          make_latest: 'false'
+          fail_on_unmatched_files: true
+
+      - name: Update rolling latest release links
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: MoviePundit Latest APKs (TV & Phone)
+          name: MoviePundit Latest APKs (v1.0.${{ github.run_number }})
           body: |
-            Automatically built from commit `${{ github.sha }}` on `${{ github.ref_name }}`.
+            Rolling download links pointing to **v1.0.${{ github.run_number }}** (commit `${{ github.sha }}`).
 
             ### Downloads
-            - **MoviePundit-TV.apk** — Lightweight D-pad remote-friendly Android TV / Fire TV app with built-in 3-layer Ad & Popup Blocker and virtual air-mouse cursor.
-            - **MoviePundit-Phone.apk** — Lightweight touch-friendly Android Phone app with bottom navigation, rotatable fullscreen player, and built-in 3-layer Ad & Popup Blocker.
+            - **MoviePundit-TV.apk** — Android TV / Fire TV (v1.0.${{ github.run_number }})
+            - **MoviePundit-Phone.apk** — Android Phone (v1.0.${{ github.run_number }})
           files: |
-            dist/MoviePundit-TV.apk
-            dist/MoviePundit-Phone.apk
+            dist-latest/MoviePundit-TV.apk
+            dist-latest/MoviePundit-Phone.apk
           make_latest: 'true'
           fail_on_unmatched_files: true
