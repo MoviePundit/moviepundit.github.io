@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="116dp"
+    android:layout_width="122dp"
     android:layout_height="wrap_content"
     android:layout_marginEnd="10dp"
+    android:layout_marginBottom="10dp"
     android:background="@drawable/card_bg"
     android:clickable="true"
+    android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     android:orientation="vertical"
-    android:padding="3dp">
+    android:padding="4dp">
 
     <FrameLayout
+        android:id="@+id/cardImageWrap"
         android:layout_width="match_parent"
-        android:layout_height="164dp"
-        android:background="@color/mp_elevated">
+        android:layout_height="172dp"
+        android:background="@color/mp_elevated"
+        android:clipToOutline="true">
 
         <ImageView
             android:id="@+id/cardPoster"
@@ -25,14 +29,14 @@
             android:id="@+id/cardRating"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_margin="4dp"
-            android:background="#CC0A0A0C"
-            android:paddingStart="4dp"
-            android:paddingTop="1dp"
-            android:paddingEnd="4dp"
-            android:paddingBottom="1dp"
+            android:layout_margin="6dp"
+            android:background="#D907070A"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
             android:textColor="@color/mp_amber"
-            android:textSize="9sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -40,14 +44,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|start"
-            android:layout_margin="4dp"
-            android:background="#CCE50914"
-            android:paddingStart="4dp"
-            android:paddingTop="1dp"
-            android:paddingEnd="4dp"
-            android:paddingBottom="1dp"
+            android:layout_margin="6dp"
+            android:background="#E6E50914"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
             android:textColor="@color/mp_ink"
-            android:textSize="9sp"
+            android:textSize="9.5sp"
             android:textStyle="bold"
             android:visibility="gone" />
     </FrameLayout>
@@ -56,24 +60,25 @@
         android:id="@+id/cardTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:paddingStart="2dp"
-        android:paddingEnd="2dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
         android:textColor="@color/mp_ink"
-        android:textSize="11sp"
+        android:textSize="11.5sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/cardMeta"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
+        android:layout_marginTop="1dp"
+        android:layout_marginBottom="4dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:paddingStart="2dp"
-        android:paddingEnd="2dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
         android:textColor="@color/mp_ink_muted"
         android:textSize="10sp" />
 </LinearLayout>

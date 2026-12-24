@@ -98,20 +98,80 @@
         <div class="catalog-header">
           <div>
             <h1 class="page-title">Movies</h1>
-            <p class="page-subtitle">Explore trending, top-rated, and newly released films across every genre.</p>
+            <p class="page-subtitle">Combine Bollywood, Hollywood, language, year, rating, genre, and sort filters.</p>
           </div>
+          <span class="filter-summary-badge" id="movieFilterBadge" hidden></span>
+        </div>
+
+        <div class="filter-panel">
+          <div class="filter-presets" id="moviePresets" role="tablist" aria-label="Movie quick filters">
+            <button class="filter-pill is-active" type="button" data-preset="all">All</button>
+            <button class="filter-pill" type="button" data-preset="bollywood">Bollywood</button>
+            <button class="filter-pill" type="button" data-preset="hollywood">Hollywood</button>
+            <button class="filter-pill" type="button" data-preset="indian">All Indian</button>
+            <button class="filter-pill" type="button" data-preset="korean">Korean</button>
+            <button class="filter-pill" type="button" data-preset="anime">Anime</button>
+            <button class="filter-pill filter-pill-adult" type="button" data-preset="adult">18+</button>
+          </div>
+
           <div class="filter-bar">
             <select class="select-control" id="movieGenreFilter" aria-label="Filter movies by genre">
               <option value="">All Genres</option>
             </select>
-            <select class="select-control" id="movieSortFilter" aria-label="Sort movies">
-              <option value="popularity.desc">Most Popular</option>
-              <option value="vote_average.desc">Top Rated</option>
-              <option value="primary_release_date.desc">Newest Releases</option>
-              <option value="revenue.desc">Box Office</option>
+            <select class="select-control" id="movieLanguageFilter" aria-label="Filter movies by language">
+              <option value="">All Languages</option>
+              <option value="hi">Hindi</option>
+              <option value="en">English</option>
+              <option value="ta">Tamil</option>
+              <option value="te">Telugu</option>
+              <option value="ml">Malayalam</option>
+              <option value="kn">Kannada</option>
+              <option value="pa">Punjabi</option>
+              <option value="bn">Bengali</option>
+              <option value="mr">Marathi</option>
+              <option value="ko">Korean</option>
+              <option value="ja">Japanese</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="de">German</option>
+              <option value="it">Italian</option>
+              <option value="zh">Chinese</option>
             </select>
+            <select class="select-control" id="movieYearFilter" aria-label="Filter movies by year">
+              <option value="">All Years</option>
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+              <option value="2022">2022</option>
+              <option value="2021">2021</option>
+              <option value="2020">2020</option>
+              <option value="2015-2019">2015 – 2019</option>
+              <option value="2010-2014">2010 – 2014</option>
+              <option value="2000-2009">2000s</option>
+              <option value="1990-1999">1990s</option>
+              <option value="1950-1989">Classic (&lt;1990)</option>
+            </select>
+            <select class="select-control" id="movieRatingFilter" aria-label="Filter movies by minimum rating">
+              <option value="">Any Rating</option>
+              <option value="8">★ 8.0+</option>
+              <option value="7">★ 7.0+</option>
+              <option value="6">★ 6.0+</option>
+              <option value="5">★ 5.0+</option>
+            </select>
+            <select class="select-control" id="movieSortFilter" aria-label="Sort movies">
+              <option value="popularity.desc">Sort: Most Popular</option>
+              <option value="vote_average.desc">Sort: Rating (High → Low)</option>
+              <option value="vote_average.asc">Sort: Rating (Low → High)</option>
+              <option value="primary_release_date.desc">Sort: Year (Newest)</option>
+              <option value="primary_release_date.asc">Sort: Year (Oldest)</option>
+              <option value="revenue.desc">Sort: Box Office</option>
+              <option value="vote_count.desc">Sort: Most Voted</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="movieResetFilters" type="button">Reset</button>
           </div>
         </div>
+
         <div class="media-grid" id="moviesGrid"></div>
         <div class="load-more-wrap">
           <button class="btn btn-secondary" id="moviesLoadMore" type="button" hidden>Load More Movies</button>
@@ -125,19 +185,73 @@
         <div class="catalog-header">
           <div>
             <h1 class="page-title">TV Shows</h1>
-            <p class="page-subtitle">Binge-worthy series, dramas, comedies, and anime with episode tracking.</p>
+            <p class="page-subtitle">Combine Bollywood, Hollywood, language, year, rating, genre, and sort filters.</p>
           </div>
+          <span class="filter-summary-badge" id="tvFilterBadge" hidden></span>
+        </div>
+
+        <div class="filter-panel">
+          <div class="filter-presets" id="tvPresets" role="tablist" aria-label="TV quick filters">
+            <button class="filter-pill is-active" type="button" data-preset="all">All</button>
+            <button class="filter-pill" type="button" data-preset="bollywood">Hindi / India</button>
+            <button class="filter-pill" type="button" data-preset="hollywood">Hollywood</button>
+            <button class="filter-pill" type="button" data-preset="korean">K-Drama</button>
+            <button class="filter-pill" type="button" data-preset="anime">Anime</button>
+            <button class="filter-pill filter-pill-adult" type="button" data-preset="adult">18+</button>
+          </div>
+
           <div class="filter-bar">
             <select class="select-control" id="tvGenreFilter" aria-label="Filter TV shows by genre">
               <option value="">All Genres</option>
             </select>
-            <select class="select-control" id="tvSortFilter" aria-label="Sort TV shows">
-              <option value="popularity.desc">Most Popular</option>
-              <option value="vote_average.desc">Top Rated</option>
-              <option value="first_air_date.desc">Recently Premiered</option>
+            <select class="select-control" id="tvLanguageFilter" aria-label="Filter TV shows by language">
+              <option value="">All Languages</option>
+              <option value="hi">Hindi</option>
+              <option value="en">English</option>
+              <option value="ta">Tamil</option>
+              <option value="te">Telugu</option>
+              <option value="ml">Malayalam</option>
+              <option value="ko">Korean</option>
+              <option value="ja">Japanese</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="de">German</option>
+              <option value="tr">Turkish</option>
+              <option value="zh">Chinese</option>
             </select>
+            <select class="select-control" id="tvYearFilter" aria-label="Filter TV shows by year">
+              <option value="">All Years</option>
+              <option value="2026">2026</option>
+              <option value="2025">2025</option>
+              <option value="2024">2024</option>
+              <option value="2023">2023</option>
+              <option value="2022">2022</option>
+              <option value="2021">2021</option>
+              <option value="2020">2020</option>
+              <option value="2015-2019">2015 – 2019</option>
+              <option value="2010-2014">2010 – 2014</option>
+              <option value="2000-2009">2000s</option>
+              <option value="1990-1999">1990s</option>
+            </select>
+            <select class="select-control" id="tvRatingFilter" aria-label="Filter TV shows by minimum rating">
+              <option value="">Any Rating</option>
+              <option value="8">★ 8.0+</option>
+              <option value="7">★ 7.0+</option>
+              <option value="6">★ 6.0+</option>
+              <option value="5">★ 5.0+</option>
+            </select>
+            <select class="select-control" id="tvSortFilter" aria-label="Sort TV shows">
+              <option value="popularity.desc">Sort: Most Popular</option>
+              <option value="vote_average.desc">Sort: Rating (High → Low)</option>
+              <option value="vote_average.asc">Sort: Rating (Low → High)</option>
+              <option value="first_air_date.desc">Sort: Year (Newest)</option>
+              <option value="first_air_date.asc">Sort: Year (Oldest)</option>
+              <option value="vote_count.desc">Sort: Most Voted</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="tvResetFilters" type="button">Reset</button>
           </div>
         </div>
+
         <div class="media-grid" id="tvGrid"></div>
         <div class="load-more-wrap">
           <button class="btn btn-secondary" id="tvLoadMore" type="button" hidden>Load More Shows</button>

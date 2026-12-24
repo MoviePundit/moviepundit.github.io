@@ -11,8 +11,30 @@
     heroIndex: 0,
     heroTimer: null,
     homeLoaded: false,
-    movies: { page: 1, genre: '', sort: 'popularity.desc', loaded: false },
-    tv: { page: 1, genre: '', sort: 'popularity.desc', loaded: false },
+    movies: {
+      page: 1,
+      genre: '',
+      language: '',
+      originCountry: '',
+      year: '',
+      minRating: '',
+      includeAdult: false,
+      preset: 'all',
+      sort: 'popularity.desc',
+      loaded: false,
+    },
+    tv: {
+      page: 1,
+      genre: '',
+      language: '',
+      originCountry: '',
+      year: '',
+      minRating: '',
+      includeAdult: false,
+      preset: 'all',
+      sort: 'popularity.desc',
+      loaded: false,
+    },
     searchTimer: null,
     currentRoute: 'home',
   };
@@ -374,21 +396,146 @@
     }
   }
 
+  function parseYearFilter(raw) {
+    if (!raw) return { year: '', yearGte: '', yearLte: '' };
+    if (raw.includes('-')) {
+      const [gte, lte] = raw.split('-');
+      return { year: '', yearGte: gte || '', yearLte: lte || '' };
+    }
+    return { year: raw, yearGte: '', yearLte: '' };
+  }
+
+  function updateFilterBadge(kind) {
+    const f = state[kind];
+    const badge = $(kind === 'movies' ? 'movieFilterBadge' : 'tvFilterBadge');
+    if (!badge) return;
+    const parts = [];
+    if (f.preset && f.preset !== 'all') parts.push(f.preset.toUpperCase());
+    if (f.genre) parts.push('Genre');
+    if (f.language) parts.push(f.language.toUpperCase());
+    if (f.year) parts.push(f.year);
+    if (f.minRating) parts.push(`★${f.minRating}+`);
+    if (f.includeAdult) parts.push('18+');
+    if (f.sort && f.sort !== 'popularity.desc') parts.push('Sorted');
+    if (parts.length === 0) {
+      badge.hidden = true;
+      badge.textContent = '';
+    } else {
+      badge.hidden = false;
+      badge.textContent = `${parts.length} active: ${parts.join(' · ')}`;
+    }
+  }
+
+  function syncFilterUI(kind) {
+    const f = state[kind];
+    const prefix = kind === 'movies' ? 'movie' : 'tv';
+    const genreEl = $(`${prefix}GenreFilter`);
+    const langEl = $(`${prefix}LanguageFilter`);
+    const yearEl = $(`${prefix}YearFilter`);
+    const ratingEl = $(`${prefix}RatingFilter`);
+    const sortEl = $(`${prefix}SortFilter`);
+    if (genreEl) genreEl.value = f.genre;
+    if (langEl) langEl.value = f.language;
+    if (yearEl) yearEl.value = f.year;
+    if (ratingEl) ratingEl.value = f.minRating;
+    if (sortEl) sortEl.value = f.sort;
+
+    const presetsWrap = $(`${prefix}Presets`);
+    if (presetsWrap) {
+      presetsWrap.querySelectorAll('.filter-pill').forEach((btn) => {
+        const p = btn.dataset.preset;
+        const active = p === 'adult' ? f.includeAdult : p === f.preset;
+        btn.classList.toggle('is-active', active);
+      });
+    }
+    updateFilterBadge(kind);
+  }
+
+  function applyPreset(kind, preset) {
+    const f = state[kind];
+    if (preset === 'adult') {
+      f.includeAdult = !f.includeAdult;
+      syncFilterUI(kind);
+      if (kind === 'movies') fetchMovies(true);
+      else fetchTv(true);
+      return;
+    }
+    f.preset = preset;
+    // Reset industry-specific fields while keeping user's year, rating, sort, and 18+ toggle
+    f.language = '';
+    f.originCountry = '';
+    if (preset !== 'anime' && f.genre === '16') f.genre = '';
+    switch (preset) {
+      case 'bollywood':
+        f.language = 'hi';
+        f.originCountry = 'IN';
+        break;
+      case 'hollywood':
+        f.language = 'en';
+        f.originCountry = 'US';
+        break;
+      case 'indian':
+        f.originCountry = 'IN';
+        break;
+      case 'korean':
+        f.language = 'ko';
+        break;
+      case 'anime':
+        f.language = 'ja';
+        f.genre = '16';
+        break;
+      default:
+        break;
+    }
+    syncFilterUI(kind);
+    if (kind === 'movies') fetchMovies(true);
+    else fetchTv(true);
+  }
+
+  function resetCatalogFilters(kind) {
+    const f = state[kind];
+    f.genre = '';
+    f.language = '';
+    f.originCountry = '';
+    f.year = '';
+    f.minRating = '';
+    f.includeAdult = false;
+    f.preset = 'all';
+    f.sort = 'popularity.desc';
+    syncFilterUI(kind);
+    if (kind === 'movies') fetchMovies(true);
+    else fetchTv(true);
+  }
+
   async function fetchMovies(reset = false) {
     if (reset) {
       state.movies.page = 1;
       $('moviesGrid').innerHTML = '<div class="skeleton skeleton-card"></div>'.repeat(12);
     }
+    updateFilterBadge('movies');
     try {
+      const y = parseYearFilter(state.movies.year);
       const data = await window.MPApi.discoverMovies({
         page: state.movies.page,
         genre: state.movies.genre,
+        language: state.movies.language,
+        originCountry: state.movies.originCountry,
+        year: y.year,
+        yearGte: y.yearGte,
+        yearLte: y.yearLte,
+        minRating: state.movies.minRating,
+        includeAdult: state.movies.includeAdult,
         sort: state.movies.sort,
       });
       const grid = $('moviesGrid');
       if (reset) grid.innerHTML = '';
-      (data.results || []).forEach((m) => grid.appendChild(createMediaCard({ ...m, media_type: 'movie' })));
-      $('moviesLoadMore').hidden = data.page >= Math.min(data.total_pages || 1, 20);
+      const results = data.results || [];
+      if (reset && results.length === 0) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><h2>No matching movies</h2><p>Try widening your year, rating, or language filter.</p></div>';
+      } else {
+        results.forEach((m) => grid.appendChild(createMediaCard({ ...m, media_type: 'movie' })));
+      }
+      $('moviesLoadMore').hidden = data.page >= Math.min(data.total_pages || 1, 20) || results.length === 0;
     } catch {
       toast('Failed to load movies');
     }
@@ -418,16 +565,30 @@
       state.tv.page = 1;
       $('tvGrid').innerHTML = '<div class="skeleton skeleton-card"></div>'.repeat(12);
     }
+    updateFilterBadge('tv');
     try {
+      const y = parseYearFilter(state.tv.year);
       const data = await window.MPApi.discoverTv({
         page: state.tv.page,
         genre: state.tv.genre,
+        language: state.tv.language,
+        originCountry: state.tv.originCountry,
+        year: y.year,
+        yearGte: y.yearGte,
+        yearLte: y.yearLte,
+        minRating: state.tv.minRating,
+        includeAdult: state.tv.includeAdult,
         sort: state.tv.sort,
       });
       const grid = $('tvGrid');
       if (reset) grid.innerHTML = '';
-      (data.results || []).forEach((s) => grid.appendChild(createMediaCard({ ...s, media_type: 'tv' })));
-      $('tvLoadMore').hidden = data.page >= Math.min(data.total_pages || 1, 20);
+      const results = data.results || [];
+      if (reset && results.length === 0) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><h2>No matching TV shows</h2><p>Try widening your year, rating, or language filter.</p></div>';
+      } else {
+        results.forEach((s) => grid.appendChild(createMediaCard({ ...s, media_type: 'tv' })));
+      }
+      $('tvLoadMore').hidden = data.page >= Math.min(data.total_pages || 1, 20) || results.length === 0;
     } catch {
       toast('Failed to load TV shows');
     }
@@ -839,28 +1000,69 @@
       if (e.target === $('settingsModal')) closeSettingsModal();
     });
 
-    // Catalog filters
+    // Catalog filters (Movies)
+    $('moviePresets')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-pill');
+      if (btn?.dataset?.preset) applyPreset('movies', btn.dataset.preset);
+    });
     $('movieGenreFilter').addEventListener('change', (e) => {
       state.movies.genre = e.target.value;
+      fetchMovies(true);
+    });
+    $('movieLanguageFilter').addEventListener('change', (e) => {
+      state.movies.language = e.target.value;
+      state.movies.originCountry = '';
+      state.movies.preset = 'all';
+      syncFilterUI('movies');
+      fetchMovies(true);
+    });
+    $('movieYearFilter').addEventListener('change', (e) => {
+      state.movies.year = e.target.value;
+      fetchMovies(true);
+    });
+    $('movieRatingFilter').addEventListener('change', (e) => {
+      state.movies.minRating = e.target.value;
       fetchMovies(true);
     });
     $('movieSortFilter').addEventListener('change', (e) => {
       state.movies.sort = e.target.value;
       fetchMovies(true);
     });
+    $('movieResetFilters').addEventListener('click', () => resetCatalogFilters('movies'));
     $('moviesLoadMore').addEventListener('click', () => {
       state.movies.page += 1;
       fetchMovies(false);
     });
 
+    // Catalog filters (TV)
+    $('tvPresets')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-pill');
+      if (btn?.dataset?.preset) applyPreset('tv', btn.dataset.preset);
+    });
     $('tvGenreFilter').addEventListener('change', (e) => {
       state.tv.genre = e.target.value;
+      fetchTv(true);
+    });
+    $('tvLanguageFilter').addEventListener('change', (e) => {
+      state.tv.language = e.target.value;
+      state.tv.originCountry = '';
+      state.tv.preset = 'all';
+      syncFilterUI('tv');
+      fetchTv(true);
+    });
+    $('tvYearFilter').addEventListener('change', (e) => {
+      state.tv.year = e.target.value;
+      fetchTv(true);
+    });
+    $('tvRatingFilter').addEventListener('change', (e) => {
+      state.tv.minRating = e.target.value;
       fetchTv(true);
     });
     $('tvSortFilter').addEventListener('change', (e) => {
       state.tv.sort = e.target.value;
       fetchTv(true);
     });
+    $('tvResetFilters').addEventListener('click', () => resetCatalogFilters('tv'));
     $('tvLoadMore').addEventListener('click', () => {
       state.tv.page += 1;
       fetchTv(false);

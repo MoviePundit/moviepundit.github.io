@@ -8,10 +8,13 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class PosterAdapter(
-    private var items: List<MediaItem>,
+    items: List<MediaItem>,
     private val showEpisodeBadge: Boolean = false,
+    private val useGridSizing: Boolean = false,
     private val onClicked: (MediaItem) -> Unit
 ) : RecyclerView.Adapter<PosterAdapter.VH>() {
+
+    private val data = items.toMutableList()
 
     class VH(view: View) : RecyclerView.ViewHolder(view) {
         val poster: ImageView = view.findViewById(R.id.cardPoster)
@@ -22,19 +25,38 @@ class PosterAdapter(
     }
 
     fun submit(newItems: List<MediaItem>) {
-        items = newItems
+        data.clear()
+        data.addAll(newItems)
         notifyDataSetChanged()
+    }
+
+    fun append(moreItems: List<MediaItem>) {
+        if (moreItems.isEmpty()) return
+        val start = data.size
+        data.addAll(moreItems)
+        notifyItemRangeInserted(start, moreItems.size)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
         val v = LayoutInflater.from(parent.context).inflate(R.layout.item_poster, parent, false)
+        if (useGridSizing) {
+            val density = parent.resources.displayMetrics.density
+            val lp = ViewGroup.MarginLayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                val m = (4 * density).toInt()
+                setMargins(m, m, m, (8 * density).toInt())
+            }
+            v.layoutParams = lp
+        }
         return VH(v)
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int = data.size
 
     override fun onBindViewHolder(holder: VH, position: Int) {
-        val item = items[position]
+        val item = data[position]
         holder.title.text = item.title
         holder.meta.text = buildString {
             if (item.year.isNotEmpty()) append(item.year).append(" · ")

@@ -19,11 +19,11 @@ object TmdbClient {
         "https://api.themoviedb.org/3",
         "https://api.tmdb.org/3"
     )
-    private val executor = Executors.newFixedThreadPool(4)
+    private val executor = Executors.newFixedThreadPool(6)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val cache = ConcurrentHashMap<String, Pair<Long, String>>()
     @Volatile private var preferredBase: String? = null
-    private const val TTL_MS = 5 * 60 * 1000L
+    private const val TTL_MS = 10 * 60 * 1000L
 
     fun clearCache() {
         cache.clear()
@@ -49,8 +49,8 @@ object TmdbClient {
         for (base in candidates) {
             val urlStr = "$base$path?api_key=${URLEncoder.encode(key, "UTF-8")}&language=en-US$sep"
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 8000
+                connectTimeout = 4500
+                readTimeout = 6000
                 requestMethod = "GET"
             }
             try {
@@ -94,6 +94,57 @@ object TmdbClient {
                 emptyList()
             }
             mainHandler.post { onDone(items) }
+        }
+    }
+
+    fun fetchDiscoverPageAsync(
+        ctx: Context,
+        mediaType: String,
+        query: String,
+        page: Int,
+        onDone: (List<MediaItem>, Boolean) -> Unit
+    ) {
+        val appCtx = ctx.applicationContext
+        val path = if (mediaType == "tv") "/discover/tv" else "/discover/movie"
+        val fullQuery = if (query.isBlank()) "page=$page" else "$query&page=$page"
+        executor.execute {
+            var items: List<MediaItem> = emptyList()
+            var hasMore = false
+            try {
+                val json = fetchJson(appCtx, path, fullQuery)
+                items = parseMediaArray(json.optJSONArray("results"), mediaType)
+                val curPage = json.optInt("page", page)
+                val totalPages = json.optInt("total_pages", 1).coerceAtMost(20)
+                hasMore = curPage < totalPages && items.isNotEmpty()
+            } catch (_: Exception) {
+            }
+            mainHandler.post { onDone(items, hasMore) }
+        }
+    }
+
+    fun fetchGenresAsync(
+        ctx: Context,
+        mediaType: String,
+        onDone: (List<Pair<String, String>>) -> Unit
+    ) {
+        val appCtx = ctx.applicationContext
+        val path = if (mediaType == "tv") "/genre/tv/list" else "/genre/movie/list"
+        executor.execute {
+            val list = mutableListOf<Pair<String, String>>()
+            try {
+                val json = fetchJson(appCtx, path)
+                val arr = json.optJSONArray("genres")
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val id = o.optInt("id", 0)
+                        val name = o.optString("name", "")
+                        if (id > 0 && name.isNotBlank()) list.add(id.toString() to name)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            mainHandler.post { onDone(list) }
         }
     }
 

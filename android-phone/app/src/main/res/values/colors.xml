@@ -1,15 +1,15 @@
 <resources>
-    <color name="mp_bg">#0A0A0C</color>
-    <color name="mp_elevated">#121216</color>
-    <color name="mp_surface">#1B1B22</color>
-    <color name="mp_surface_focus">#2A2A34</color>
-    <color name="mp_ink">#F4F4F6</color>
-    <color name="mp_ink_secondary">#A8A8B3</color>
-    <color name="mp_ink_muted">#70707C</color>
+    <color name="mp_bg">#07070A</color>
+    <color name="mp_elevated">#111118</color>
+    <color name="mp_surface">#1A1A24</color>
+    <color name="mp_surface_focus">#262634</color>
+    <color name="mp_ink">#F6F6F9</color>
+    <color name="mp_ink_secondary">#AAAAB8</color>
+    <color name="mp_ink_muted">#717182</color>
     <color name="mp_accent">#E50914</color>
     <color name="mp_accent_dark">#B30710</color>
     <color name="mp_amber">#F5C518</color>
     <color name="mp_green">#22C55E</color>
-    <color name="mp_border">#22FFFFFF</color>
+    <color name="mp_border">#1FFFFFFF</color>
     <color name="mp_focus_ring">#FFFFFFFF</color>
 </resources>
