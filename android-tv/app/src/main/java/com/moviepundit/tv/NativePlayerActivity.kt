@@ -23,11 +23,13 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 
 /**
@@ -41,7 +43,7 @@ class NativePlayerActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_SWITCH_PROVIDER_INDEX = "switchProviderIndex"
-        private const val TARGET_BUFFER_BYTES = 16 * 1024 * 1024 // 16 MB cap for low-RAM Google TV
+        private const val TARGET_BUFFER_BYTES = 24 * 1024 * 1024 // 24 MB cap: light for Google TV, smooth for 1080p
     }
 
     private lateinit var playerView: PlayerView
@@ -179,7 +181,18 @@ class NativePlayerActivity : AppCompatActivity() {
             .setSubtitleConfigurations(subs)
             .build()
 
+        val trackSelector = DefaultTrackSelector(this).apply {
+            parameters = buildUponParameters()
+                .setViewportSizeToPhysicalDisplaySize(this@NativePlayerActivity, true)
+                .clearVideoSizeConstraints()
+                .setMaxVideoBitrate(Int.MAX_VALUE)
+                .setAllowVideoMixedMimeTypeAdaptiveness(true)
+                .setAllowVideoNonSeamlessAdaptiveness(true)
+                .build()
+        }
+
         val exo = ExoPlayer.Builder(this)
+            .setTrackSelector(trackSelector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .setLoadControl(loadControl)
             .setSeekBackIncrementMs(10_000)
@@ -190,6 +203,18 @@ class NativePlayerActivity : AppCompatActivity() {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 bufferingView.visibility =
                     if (playbackState == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (videoSize.height > 0) {
+                    val hasOverride = exo.trackSelectionParameters.overrides.values
+                        .any { it.type == C.TRACK_TYPE_VIDEO }
+                    btnQuality.text = if (hasOverride) {
+                        "Quality: ${videoSize.height}p"
+                    } else {
+                        "Quality: Auto (${videoSize.height}p)"
+                    }
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {

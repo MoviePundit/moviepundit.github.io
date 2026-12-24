@@ -454,11 +454,19 @@ class PlayerActivity : AppCompatActivity() {
     private fun onStreamDetected(candidate: StreamSniffer.StreamCandidate) {
         if (isFinishing) return
         btnOpenNativeChip.visibility = View.VISIBLE
-        btnOpenNativeChip.text = "▶  Native (${candidate.kind.name})"
+        btnOpenNativeChip.text = if (candidate.isMaster) {
+            "▶  Native (${candidate.kind.name} HD)"
+        } else {
+            "▶  Native (${candidate.kind.name})"
+        }
         if (Store.isAutoNativePlayerEnabled(this) && !sniffer.handedOff) {
             handler.removeCallbacks(pendingHandoffRunnable)
-            // Manifests (HLS/DASH) beat plain files; wait 1.5s on MP4 so a manifest arriving late wins
-            val delayMs = if (candidate.kind == StreamSniffer.StreamKind.FILE) 1500L else 250L
+            // Wait longer on non-master or plain MP4 URLs so a master.m3u8 / 1080p stream arriving shortly after always wins
+            val delayMs = when {
+                candidate.kind == StreamSniffer.StreamKind.FILE -> 1800L
+                candidate.isMaster -> 300L
+                else -> 950L
+            }
             handler.postDelayed(pendingHandoffRunnable, delayMs)
         }
     }

@@ -22,6 +22,8 @@ object StreamSniffer {
     data class StreamCandidate(
         val url: String,
         val kind: StreamKind,
+        val score: Int,
+        val isMaster: Boolean,
         val referer: String,
         val origin: String,
         val userAgent: String,
@@ -67,6 +69,39 @@ object StreamSniffer {
             }
             else -> null
         }
+    }
+
+    /**
+     * Ranks candidates so adaptive master playlists (containing 360p-1080p/4K) and high-res
+     * streams always beat low-quality single-variant playlists that players fetch first.
+     */
+    private fun scoreStream(urlStr: String, kind: StreamKind): Pair<Int, Boolean> {
+        val lower = urlStr.lowercase(Locale.US)
+        var score = kind.priority * 100
+
+        val isMaster = lower.contains("master") ||
+            lower.contains("playlist") ||
+            lower.contains("manifest") ||
+            lower.contains("multi")
+        if (isMaster) score += 60
+
+        // Penalize single-variant sub-playlists (often loaded first for fast startup)
+        val isSubVariant = lower.contains("chunklist") ||
+            lower.contains("index-v") ||
+            lower.contains("level_") ||
+            lower.contains("variant")
+        if (isSubVariant) score -= 20
+
+        // Explicit resolution hints in URL/path
+        when {
+            lower.contains("2160") || lower.contains("4k") || lower.contains("uhd") -> score += 45
+            lower.contains("1080") || lower.contains("fhd") -> score += 35
+            lower.contains("720") || Regex("(^|[^a-z])hd([^a-z]|$)").containsMatchIn(lower) -> score += 20
+            lower.contains("480") || lower.contains("540") -> score += 5
+            lower.contains("360") || lower.contains("240") || lower.contains("144") || lower.contains("/low") -> score -= 30
+        }
+
+        return score to isMaster
     }
 
     fun classifySubtitle(urlStr: String): SubtitleTrack? {
@@ -130,8 +165,9 @@ object StreamSniffer {
             }
 
             val kind = classifyStream(url) ?: return null
+            val (score, isMaster) = scoreStream(url, kind)
             val current = bestCandidate
-            if (current != null && current.kind.priority >= kind.priority) {
+            if (current != null && score <= current.score) {
                 return null
             }
 
@@ -148,6 +184,8 @@ object StreamSniffer {
             val candidate = StreamCandidate(
                 url = url,
                 kind = kind,
+                score = score,
+                isMaster = isMaster,
                 referer = referer,
                 origin = origin,
                 userAgent = ua,
