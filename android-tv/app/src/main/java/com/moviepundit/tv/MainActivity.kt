@@ -212,6 +212,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchPlayer(item: MediaItem, season: Int, episode: Int) {
+        ImageLoader.clear()
         startActivity(Intent(this, PlayerActivity::class.java).apply {
             putExtra("id", item.id)
             putExtra("mediaType", item.mediaType)
@@ -223,5 +224,12 @@ class MainActivity : AppCompatActivity() {
             putExtra("season", season)
             putExtra("episode", episode)
         })
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_MODERATE) {
+            ImageLoader.clear()
+        }
     }
 }

@@ -1,11 +1,13 @@
 package com.moviepundit.tv
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
@@ -99,6 +101,24 @@ class PlayerActivity : AppCompatActivity() {
         } else {
             toggleCursorMode(false, silent = true)
             showHud()
+        }
+    }
+
+    private val nativePlayerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val nextIdx = result.data?.getIntExtra(NativePlayerActivity.EXTRA_SWITCH_PROVIDER_INDEX, -1) ?: -1
+            if (nextIdx in providers.indices && nextIdx != activeProviderIndex) {
+                activeProviderIndex = nextIdx
+                renderServerChips()
+                Toast.makeText(
+                    this,
+                    "Switching to ${providers[activeProviderIndex].name}…",
+                    Toast.LENGTH_SHORT
+                ).show()
+                loadActiveStream()
+            }
         }
     }
 
@@ -456,13 +476,20 @@ class PlayerActivity : AppCompatActivity() {
             subLabels.add(it.label)
             subMimes.add(it.mimeType)
         }
-        startActivity(Intent(this, NativePlayerActivity::class.java).apply {
+        // Free memory & stop competing WebView video decoding before opening ExoPlayer on low-RAM Google TV
+        ImageLoader.clear()
+        forwardMediaCommand("v.pause();")
+        webView.onPause()
+        webView.pauseTimers()
+
+        nativePlayerLauncher.launch(Intent(this, NativePlayerActivity::class.java).apply {
             putExtra("streamUrl", c.url)
             putExtra("mimeType", c.kind.mimeType)
             putExtra("referer", c.referer)
             putExtra("origin", c.origin)
             putExtra("userAgent", c.userAgent)
             putExtra("cookie", c.cookie)
+            putExtra("providerIndex", activeProviderIndex)
             putStringArrayListExtra("subtitleUrls", subUrls)
             putStringArrayListExtra("subtitleLabels", subLabels)
             putStringArrayListExtra("subtitleMimes", subMimes)
@@ -666,14 +693,23 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_MODERATE) {
+            ImageLoader.clear()
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         webView.onPause()
+        webView.pauseTimers()
     }
 
     override fun onResume() {
         super.onResume()
         hideSystemUi()
+        webView.resumeTimers()
         webView.onResume()
     }
 
