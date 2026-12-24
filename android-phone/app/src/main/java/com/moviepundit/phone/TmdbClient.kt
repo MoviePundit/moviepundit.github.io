@@ -14,7 +14,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 object TmdbClient {
-    private val BASES = listOf("https://api.themoviedb.org/3", "https://api.tmdb.org/3")
+    private val BASES = listOf(
+        "https://moviepundit.netlify.app/api/tmdb",
+        "https://api.themoviedb.org/3",
+        "https://api.tmdb.org/3"
+    )
     private val executor = Executors.newFixedThreadPool(4)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val cache = ConcurrentHashMap<String, Pair<Long, String>>()
@@ -55,10 +59,16 @@ object TmdbClient {
                     lastErr = RuntimeException("TMDB HTTP $code at $base")
                     continue
                 }
+                val contentType = conn.contentType ?: ""
+                if (!contentType.contains("application/json", ignoreCase = true)) {
+                    lastErr = RuntimeException("Non-JSON response at $base")
+                    continue
+                }
                 val body = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
+                val json = JSONObject(body)
                 preferredBase = base
                 cache[cacheKey] = System.currentTimeMillis() to body
-                return JSONObject(body)
+                return json
             } catch (e: Exception) {
                 lastErr = e
             } finally {
