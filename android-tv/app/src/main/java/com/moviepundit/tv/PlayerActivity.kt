@@ -563,7 +563,7 @@ class PlayerActivity : AppCompatActivity() {
             qOrigins.add(it.origin)
             qCookies.add(it.cookie)
         }
-        val initialQualityLabel = sniffer.preferredQuality()?.label.orEmpty()
+        val initialQualityLabel = sortedQualities.firstOrNull { it.url == c.url }?.label.orEmpty()
 
         nativePlayerLauncher.launch(Intent(this, NativePlayerActivity::class.java).apply {
             putExtra("streamUrl", c.url)
@@ -817,10 +817,7 @@ class PlayerActivity : AppCompatActivity() {
     inner class StreamJsonBridge {
         @JavascriptInterface
         fun onJson(jsonStr: String) {
-            val candidate = sniffer.recordJsonQualities(jsonStr, currentEmbedUrl, DESKTOP_UA)
-            if (candidate != null) {
-                runOnUiThread { onStreamDetected(candidate) }
-            }
+            sniffer.recordJsonQualities(jsonStr, currentEmbedUrl)
         }
     }
 

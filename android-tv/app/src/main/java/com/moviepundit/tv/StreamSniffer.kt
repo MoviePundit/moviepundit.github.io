@@ -221,14 +221,15 @@ object StreamSniffer {
         /**
          * Parses multi-quality JSON responses intercepted from in-page fetch/XHR calls
          * (e.g. VidLink's /api/b/movie/... returning stream.qualities = {"360": ..., "720": ..., "1080": ...}).
+         * Only enriches subtitles and the Quality picker — never preempts the real request URL
+         * captured by shouldInterceptRequest(), which carries the exact headers/cookies the player uses.
          */
         fun recordJsonQualities(
             jsonText: String,
-            fallbackReferer: String,
-            defaultUserAgent: String
-        ): StreamCandidate? {
-            if (jsonText.isBlank()) return null
-            return try {
+            fallbackReferer: String
+        ) {
+            if (jsonText.isBlank()) return
+            try {
                 val root = org.json.JSONObject(jsonText)
                 val streamObj = root.optJSONObject("stream") ?: root
                 val added = mutableListOf<QualityOption>()
@@ -247,45 +248,30 @@ object StreamSniffer {
                     }
                 }
 
-                // 2) Adaptive HLS/DASH playlist URL if provided directly in JSON
-                val playlistUrl = streamObj.optString("playlist").trim()
-                if (playlistUrl.startsWith("http")) {
-                    val kind = classifyStream(playlistUrl) ?: StreamKind.HLS
-                    val origin = deriveOrigin(fallbackReferer)
-                    val cookie = try {
-                        CookieManager.getInstance().getCookie(playlistUrl).orEmpty()
-                    } catch (_: Exception) {
-                        ""
+                fun isUsableUrl(url: String, type: String): Boolean {
+                    if (!url.startsWith("http://") && !url.startsWith("https://")) return false
+                    if (url.contains(' ')) return false
+                    val lower = url.lowercase(Locale.US)
+                    // Skip obvious HTML/decoy URLs pretending to be progressive MP4s
+                    if ((type.isBlank() || type.contains("mp4")) && (lower.contains(".htm") || lower.contains(".html"))) {
+                        return false
                     }
-                    val candidate = StreamCandidate(
-                        url = playlistUrl,
-                        kind = kind,
-                        score = kind.priority * 100 + 60,
-                        isMaster = true,
-                        referer = fallbackReferer,
-                        origin = origin,
-                        userAgent = defaultUserAgent,
-                        cookie = cookie
-                    )
-                    val current = bestCandidate
-                    if (current == null || candidate.score > current.score) {
-                        bestCandidate = candidate
-                        return candidate
-                    }
+                    return true
                 }
 
-                // 3) VidLink-style qualities map: { "360": { "type": "mp4", "url": "..." }, "1080": { ... } }
+                // 2) VidLink-style qualities map: { "360": { "type": "mp4", "url": "..." }, "1080": { ... } }
                 val qualitiesObj = streamObj.optJSONObject("qualities")
                 if (qualitiesObj != null) {
                     val keys = qualitiesObj.keys()
                     while (keys.hasNext()) {
                         val key = keys.next()
                         val q = qualitiesObj.optJSONObject(key) ?: continue
+                        if (q.optBoolean("requiresProxy", false)) continue
                         val qUrl = q.optString("url").trim()
-                        if (!qUrl.startsWith("http")) continue
+                        val type = q.optString("type").lowercase(Locale.US)
+                        if (!isUsableUrl(qUrl, type)) continue
                         val height = key.filter { it.isDigit() }.toIntOrNull() ?: 0
                         val label = if (height > 0) "${height}p" else key
-                        val type = q.optString("type").lowercase(Locale.US)
                         val mime = when {
                             type.contains("hls") || type.contains("m3u8") || HLS_QUERY_REGEX.containsMatchIn(qUrl.lowercase(Locale.US)) ->
                                 StreamKind.HLS.mimeType
@@ -307,13 +293,14 @@ object StreamSniffer {
                     }
                 }
 
-                // 4) Generic sources array: [{ "file"/"url": "...", "label"/"quality": "1080p", "type": "mp4" }]
+                // 3) Generic sources array: [{ "file"/"url": "...", "label"/"quality": "1080p", "type": "mp4" }]
                 val sourcesArr = streamObj.optJSONArray("sources") ?: root.optJSONArray("sources")
                 if (sourcesArr != null) {
                     for (i in 0 until sourcesArr.length()) {
                         val s = sourcesArr.optJSONObject(i) ?: continue
                         val sUrl = s.optString("file").ifBlank { s.optString("url") }.ifBlank { s.optString("src") }.trim()
-                        if (!sUrl.startsWith("http")) continue
+                        val type = s.optString("type").lowercase(Locale.US)
+                        if (!isUsableUrl(sUrl, type)) continue
                         val rawLabel = s.optString("label").ifBlank { s.optString("quality") }.ifBlank { s.optString("res") }
                         val height = Regex("(\\d{3,4})").find(rawLabel)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
                         val label = when {
@@ -321,7 +308,6 @@ object StreamSniffer {
                             rawLabel.isNotBlank() -> rawLabel
                             else -> "Quality ${i + 1}"
                         }
-                        val type = s.optString("type").lowercase(Locale.US)
                         val mime = when {
                             type.contains("hls") || type.contains("mpegurl") || HLS_QUERY_REGEX.containsMatchIn(sUrl.lowercase(Locale.US)) ->
                                 StreamKind.HLS.mimeType
@@ -338,40 +324,15 @@ object StreamSniffer {
                     }
                 }
 
-                if (added.isEmpty()) return null
-
-                added.forEach { opt ->
-                    if (qualityOptions.none { it.label == opt.label && it.url == opt.url }) {
-                        qualityOptions.add(opt)
+                // Only record multi-quality options if there are distinct URLs
+                if (added.distinctBy { it.url }.size >= 2) {
+                    added.forEach { opt ->
+                        if (qualityOptions.none { it.label == opt.label && it.url == opt.url }) {
+                            qualityOptions.add(opt)
+                        }
                     }
                 }
-
-                val bestOpt = preferredQuality() ?: return null
-                val kind = when (bestOpt.mimeType) {
-                    StreamKind.HLS.mimeType -> StreamKind.HLS
-                    StreamKind.DASH.mimeType -> StreamKind.DASH
-                    else -> StreamKind.FILE
-                }
-                val isMultiQuality = qualityOptions.size > 1
-                // Score above a lone sniffed progressive MP4 so JSON-resolved best quality always wins
-                val score = kind.priority * 100 + (if (isMultiQuality) 55 else 0) + (bestOpt.height / 50)
-                val current = bestCandidate
-                if (current == null || score > current.score) {
-                    val candidate = StreamCandidate(
-                        url = bestOpt.url,
-                        kind = kind,
-                        score = score,
-                        isMaster = isMultiQuality,
-                        referer = bestOpt.referer.ifBlank { fallbackReferer },
-                        origin = bestOpt.origin.ifBlank { deriveOrigin(fallbackReferer) },
-                        userAgent = defaultUserAgent,
-                        cookie = bestOpt.cookie
-                    )
-                    bestCandidate = candidate
-                    candidate
-                } else null
             } catch (_: Exception) {
-                null
             }
         }
 

@@ -70,6 +70,7 @@ class NativePlayerActivity : AppCompatActivity() {
     private var activeProviderIndex = 0
     private var providers: List<StreamProvider> = emptyList()
     private var extraQualities: List<QualityChoice> = emptyList()
+    private var initialChoice: QualityChoice? = null
     private var activeQualityUrl = ""
     private var activeQualityLabel = ""
     private var currentUserAgent = ""
@@ -137,6 +138,15 @@ class NativePlayerActivity : AppCompatActivity() {
         activeQualityUrl = streamUrl
         activeQualityLabel = intent.getStringExtra("initialQualityLabel").orEmpty()
             .ifBlank { extraQualities.firstOrNull { it.url == streamUrl }?.label.orEmpty() }
+        initialChoice = QualityChoice(
+            label = activeQualityLabel.ifBlank { "Default" },
+            height = extraQualities.firstOrNull { it.url == streamUrl }?.height ?: 0,
+            url = streamUrl,
+            mimeType = mimeType,
+            referer = referer,
+            origin = origin,
+            cookie = cookie
+        )
         currentUserAgent = userAgent
 
         providers = Store.getEnabledProviders(this)
@@ -226,7 +236,6 @@ class NativePlayerActivity : AppCompatActivity() {
         val trackSelector = DefaultTrackSelector(this).apply {
             parameters = buildUponParameters()
                 .setViewportSizeToPhysicalDisplaySize(this@NativePlayerActivity, true)
-                .clearVideoSizeConstraints()
                 .setMaxVideoBitrate(Int.MAX_VALUE)
                 .setAllowVideoMixedMimeTypeAdaptiveness(true)
                 .setAllowVideoNonSeamlessAdaptiveness(true)
@@ -260,11 +269,21 @@ class NativePlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                val fallback = initialChoice
+                if (fallback != null && activeQualityUrl != fallback.url) {
+                    Toast.makeText(
+                        this@NativePlayerActivity,
+                        "Selected quality failed (${error.errorCodeName}) — restoring default stream",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    switchToQuality(fallback)
+                    return
+                }
                 if (!fallbackNotified) {
                     fallbackNotified = true
                     Toast.makeText(
                         this@NativePlayerActivity,
-                        "Stream rejected native player — returning to WebView",
+                        "Native player failed (${error.errorCodeName}) — returning to WebView",
                         Toast.LENGTH_LONG
                     ).show()
                     finish()
