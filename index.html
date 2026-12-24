@@ -282,6 +282,8 @@
         <a href="#/movies">Movies</a>
         <a href="#/tv">TV Shows</a>
         <a href="#/watchlist">Watchlist</a>
+        <a href="https://github.com/MoviePundit/moviepundit.github.io/releases/download/latest/MoviePundit-Phone.apk" target="_blank" rel="noopener">Phone APK</a>
+        <a href="https://github.com/MoviePundit/moviepundit.github.io/releases/download/latest/MoviePundit-TV.apk" target="_blank" rel="noopener">TV APK</a>
         <button class="footer-link-btn" id="footerSettingsBtn" type="button">Server Settings</button>
       </div>
     </div>
@@ -356,6 +358,28 @@
       <div class="settings-body" id="settingsBody"></div>
     </div>
   </div>
+
+  <!-- Device-Aware APK Install Banner (Phone / TV) -->
+  <aside class="apk-banner" id="apkBanner" hidden aria-label="Install MoviePundit Android App">
+    <div class="apk-banner-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+    </div>
+    <div class="apk-banner-text">
+      <strong id="apkBannerTitle">Install MoviePundit App</strong>
+      <span id="apkBannerSubtitle">Built-in ad &amp; popup blocker</span>
+    </div>
+    <a class="btn btn-primary btn-sm apk-banner-cta" id="apkBannerDownload" href="https://github.com/MoviePundit/moviepundit.github.io/releases/tag/latest" target="_blank" rel="noopener">Install APK</a>
+    <button class="icon-btn icon-btn-sm apk-banner-close" id="apkBannerClose" type="button" aria-label="Dismiss install banner">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+  </aside>
 
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>

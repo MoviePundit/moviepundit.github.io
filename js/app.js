@@ -889,8 +889,65 @@
       }
     });
 
+    initApkInstallBanner();
     window.addEventListener('hashchange', handleRoute);
     handleRoute();
+  }
+
+  function detectAndroidDevice() {
+    const ua = navigator.userAgent || '';
+    const isTv =
+      /Android\s*TV|GoogleTV|AFT[A-Z0-9]+|BRAVIA|MiBox|MiTV|SHIELD|SMART-TV|SmartTV|Tizen|Web0S|WebOS|HbbTV|NetCast|Roku|CrKey|Chromecast|\bTV\b/i.test(ua);
+    if (isTv) return 'tv';
+
+    const isAndroid = /Android/i.test(ua);
+    const isMobile = /Mobile|Tablet|Phone/i.test(ua);
+    if (isAndroid || (isMobile && /Linux/i.test(ua))) return 'phone';
+
+    return null;
+  }
+
+  function initApkInstallBanner() {
+    const banner = $('apkBanner');
+    if (!banner) return;
+
+    const DISMISS_KEY = 'mp_apk_banner_dismissed';
+    try {
+      if (localStorage.getItem(DISMISS_KEY) === '1') return;
+    } catch {
+      // ignore storage restrictions
+    }
+
+    const device = detectAndroidDevice();
+    if (!device) return;
+
+    const baseRelease = 'https://github.com/MoviePundit/moviepundit.github.io/releases/download/latest';
+    const titleEl = $('apkBannerTitle');
+    const subEl = $('apkBannerSubtitle');
+    const ctaEl = $('apkBannerDownload');
+
+    if (device === 'tv') {
+      titleEl.textContent = 'Install MoviePundit TV App';
+      subEl.textContent = 'Remote-friendly · Built-in ad & popup blocker';
+      ctaEl.href = `${baseRelease}/MoviePundit-TV.apk`;
+      ctaEl.textContent = 'Get TV APK';
+    } else {
+      titleEl.textContent = 'Install MoviePundit App';
+      subEl.textContent = 'Faster playback · Built-in ad & popup blocker';
+      ctaEl.href = `${baseRelease}/MoviePundit-Phone.apk`;
+      ctaEl.textContent = 'Get APK';
+    }
+
+    banner.hidden = false;
+
+    $('apkBannerClose')?.addEventListener('click', () => {
+      banner.hidden = true;
+      try {
+        localStorage.setItem(DISMISS_KEY, '1');
+      } catch {
+        // ignore storage restrictions
+      }
+    });
   }
 
   window.MPApp = {
