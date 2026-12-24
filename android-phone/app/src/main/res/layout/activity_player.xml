@@ -34,202 +34,155 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Collapsible Floating Controls Button (always reachable by touch) -->
+    <!-- Compact Top-Right Floating Toggle (never blocks bottom video controls) -->
     <Button
         android:id="@+id/btnToggleHud"
         style="@style/Widget.AppCompat.Button.Borderless"
         android:layout_width="wrap_content"
         android:layout_height="32dp"
         android:layout_gravity="top|end"
-        android:layout_margin="10dp"
-        android:background="#AA0A0A0C"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="12dp"
+        android:background="#B30A0A0C"
         android:minWidth="0dp"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:text="Servers"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="Servers ▾"
         android:textAllCaps="false"
         android:textColor="@color/mp_ink"
         android:textSize="11sp"
-        android:visibility="gone" />
+        android:textStyle="bold" />
 
-    <!-- Touch-Friendly Overlay HUD -->
-    <LinearLayout
+    <!-- Expandable Menu Overlay (starts collapsed; tap outside or X to close) -->
+    <FrameLayout
         android:id="@+id/playerHud"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:background="#66000000"
+        android:clickable="true"
+        android:visibility="gone">
 
-        <!-- Top Bar -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/hudCard"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="#D90A0A0C"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="8dp">
-
-            <Button
-                android:id="@+id/hudBack"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="10dp"
-                android:background="@drawable/btn_selector"
-                android:minWidth="0dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:text="←"
-                android:textAllCaps="false"
-                android:textColor="@color/mp_ink"
-                android:textSize="14sp" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/hudTitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/mp_ink"
-                    android:textSize="14sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/hudSubtitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/mp_ink_secondary"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <Button
-                android:id="@+id/hudAdBlock"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/btn_selector"
-                android:minWidth="0dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:text="Shield: STRICT · 0"
-                android:textAllCaps="false"
-                android:textColor="@color/mp_green"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/hudReload"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/btn_selector"
-                android:minWidth="0dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:text="↻"
-                android:textAllCaps="false"
-                android:textColor="@color/mp_ink"
-                android:textSize="14sp" />
-
-            <Button
-                android:id="@+id/hudHide"
-                style="@style/Widget.AppCompat.Button.Borderless"
-                android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:background="@drawable/btn_selector"
-                android:minWidth="0dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:text="✕"
-                android:textAllCaps="false"
-                android:textColor="@color/mp_ink"
-                android:textSize="13sp" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <!-- Bottom Server Bar -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="#E60A0A0C"
+            android:layout_gravity="top|end"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="12dp"
+            android:background="#F2121216"
+            android:clickable="true"
+            android:maxWidth="360dp"
+            android:minWidth="280dp"
             android:orientation="vertical"
-            android:paddingStart="12dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="10dp">
+            android:padding="12dp">
 
+            <!-- Header row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:layout_marginBottom="6dp">
+                android:orientation="horizontal">
 
-                <HorizontalScrollView
+                <Button
+                    android:id="@+id/hudBack"
+                    style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/btn_selector"
+                    android:minWidth="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="← Exit"
+                    android:textAllCaps="false"
+                    android:textColor="@color/mp_ink"
+                    android:textSize="11sp" />
+
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:scrollbars="none">
+                    android:orientation="vertical">
 
-                    <LinearLayout
-                        android:id="@+id/hudServerRow"
-                        android:layout_width="wrap_content"
+                    <TextView
+                        android:id="@+id/hudTitle"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/mp_ink"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/hudSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/mp_ink_secondary"
+                        android:textSize="10sp" />
+                </LinearLayout>
 
                 <Button
-                    android:id="@+id/hudPrevEp"
+                    android:id="@+id/hudHide"
                     style="@style/Widget.AppCompat.Button.Borderless"
                     android:layout_width="wrap_content"
-                    android:layout_height="32dp"
+                    android:layout_height="30dp"
                     android:layout_marginStart="6dp"
                     android:background="@drawable/btn_selector"
                     android:minWidth="0dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:text="← Ep"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="✕"
                     android:textAllCaps="false"
                     android:textColor="@color/mp_ink"
-                    android:textSize="11sp"
-                    android:visibility="gone" />
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Action Controls Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <Button
-                    android:id="@+id/hudNextEp"
+                    android:id="@+id/hudAdBlock"
+                    style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_selector"
+                    android:minWidth="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:text="Shield: STRICT · 0"
+                    android:textAllCaps="false"
+                    android:textColor="@color/mp_green"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/hudReload"
                     style="@style/Widget.AppCompat.Button.Borderless"
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
-                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="6dp"
                     android:background="@drawable/btn_selector"
                     android:minWidth="0dp"
                     android:paddingStart="10dp"
                     android:paddingEnd="10dp"
-                    android:text="Ep →"
+                    android:text="↻"
                     android:textAllCaps="false"
                     android:textColor="@color/mp_ink"
-                    android:textSize="11sp"
-                    android:visibility="gone" />
+                    android:textSize="13sp" />
 
                 <Button
                     android:id="@+id/hudNextServer"
                     style="@style/Widget.AppCompat.Button.Borderless"
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
-                    android:layout_marginStart="6dp"
                     android:background="@drawable/btn_primary"
                     android:minWidth="0dp"
                     android:paddingStart="10dp"
@@ -240,6 +193,65 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
+
+            <!-- Episode Switcher (TV shows only) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/hudPrevEp"
+                    style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="0dp"
+                    android:layout_height="30dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_selector"
+                    android:minWidth="0dp"
+                    android:text="← Prev Ep"
+                    android:textAllCaps="false"
+                    android:textColor="@color/mp_ink"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/hudNextEp"
+                    style="@style/Widget.AppCompat.Button.Borderless"
+                    android:layout_width="0dp"
+                    android:layout_height="30dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/btn_selector"
+                    android:minWidth="0dp"
+                    android:text="Next Ep →"
+                    android:textAllCaps="false"
+                    android:textColor="@color/mp_ink"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="6dp"
+                android:text="Select Server"
+                android:textColor="@color/mp_ink_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/hudServerRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
         </LinearLayout>
-    </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

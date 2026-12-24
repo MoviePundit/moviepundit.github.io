@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var btnAdBlockMode: Button
+    private lateinit var btnAutoNativePlayer: Button
     private lateinit var defaultServerRow: LinearLayout
     private lateinit var tmdbKeyInput: EditText
 
@@ -20,11 +21,13 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(R.layout.activity_settings)
 
         btnAdBlockMode = findViewById(R.id.btnAdBlockMode)
+        btnAutoNativePlayer = findViewById(R.id.btnAutoNativePlayer)
         defaultServerRow = findViewById(R.id.defaultServerRow)
         tmdbKeyInput = findViewById(R.id.tmdbKeyInput)
 
         tmdbKeyInput.setText(Store.getCustomTmdbKey(this))
         renderAdBlockButton()
+        renderAutoNativeButton()
         renderDefaultServers()
 
         findViewById<Button>(R.id.settingsBack).setOnClickListener { finish() }
@@ -33,6 +36,12 @@ class SettingsActivity : AppCompatActivity() {
             val next = Store.getAdBlockMode(this).next()
             Store.setAdBlockMode(this, next)
             renderAdBlockButton()
+        }
+
+        btnAutoNativePlayer.setOnClickListener {
+            val next = !Store.isAutoNativePlayerEnabled(this)
+            Store.setAutoNativePlayerEnabled(this, next)
+            renderAutoNativeButton()
         }
 
         findViewById<Button>(R.id.btnSaveKey).setOnClickListener {
@@ -54,6 +63,7 @@ class SettingsActivity : AppCompatActivity() {
             Store.resetSettings(this)
             tmdbKeyInput.setText("")
             renderAdBlockButton()
+            renderAutoNativeButton()
             renderDefaultServers()
             Toast.makeText(this, "Defaults restored", Toast.LENGTH_SHORT).show()
         }
@@ -70,6 +80,14 @@ class SettingsActivity : AppCompatActivity() {
             AdBlockMode.OFF -> R.color.mp_ink_muted
         }
         btnAdBlockMode.setTextColor(ContextCompat.getColor(this, color))
+    }
+
+    private fun renderAutoNativeButton() {
+        val on = Store.isAutoNativePlayerEnabled(this)
+        btnAutoNativePlayer.text = if (on) "Auto Native Player: ON  (Press OK to disable)" else "Auto Native Player: OFF  (Press OK to enable)"
+        btnAutoNativePlayer.setTextColor(
+            ContextCompat.getColor(this, if (on) R.color.mp_green else R.color.mp_ink_muted)
+        )
     }
 
     private fun renderDefaultServers() {

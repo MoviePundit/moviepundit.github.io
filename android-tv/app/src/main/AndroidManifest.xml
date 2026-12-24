@@ -49,6 +49,14 @@
             android:theme="@style/Theme.MoviePunditTV.Fullscreen" />
 
         <activity
+            android:name=".NativePlayerActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.MoviePunditTV.Fullscreen" />
+
+        <activity
             android:name=".SearchActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="false"
