@@ -45,6 +45,59 @@ class PlayerActivity : AppCompatActivity() {
     private companion object {
         const val DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+
+        val JS_STREAM_SNIFFER: String = """
+            (function(){
+              if (window.__mpStreamSnifferBound) return;
+              window.__mpStreamSnifferBound = true;
+              function forward(text) {
+                try {
+                  if (!text || text.length > 262144) return;
+                  if (text.indexOf('"qualities"') !== -1 || text.indexOf('"playlist"') !== -1 || text.indexOf('"sources"') !== -1) {
+                    if (window.MPStream && window.MPStream.onJson) {
+                      window.MPStream.onJson(text);
+                    }
+                  }
+                } catch (_) {}
+              }
+              if (typeof window.fetch === 'function') {
+                var origFetch = window.fetch;
+                window.fetch = function() {
+                  var p = origFetch.apply(this, arguments);
+                  try {
+                    p.then(function(res) {
+                      try {
+                        var ct = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+                        if (ct.indexOf('json') !== -1) {
+                          res.clone().text().then(forward).catch(function(){});
+                        }
+                      } catch (_) {}
+                    }).catch(function(){});
+                  } catch (_) {}
+                  return p;
+                };
+              }
+              if (typeof XMLHttpRequest === 'function') {
+                var origOpen = XMLHttpRequest.prototype.open;
+                var origSend = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.open = function(method, url) {
+                  this.__mpUrl = String(url || '');
+                  return origOpen.apply(this, arguments);
+                };
+                XMLHttpRequest.prototype.send = function() {
+                  this.addEventListener('load', function() {
+                    try {
+                      var ct = (this.getResponseHeader && this.getResponseHeader('content-type')) || '';
+                      if (ct.indexOf('json') !== -1 && typeof this.responseText === 'string') {
+                        forward(this.responseText);
+                      }
+                    } catch (_) {}
+                  });
+                  return origSend.apply(this, arguments);
+                };
+              }
+            })();
+        """.trimIndent()
     }
 
     private lateinit var webView: WebView
@@ -196,6 +249,7 @@ class PlayerActivity : AppCompatActivity() {
 
         webView.addJavascriptInterface(AdShieldBridge(), "MPShield")
         webView.addJavascriptInterface(VidLinkBridge(), "MPProgress")
+        webView.addJavascriptInterface(StreamJsonBridge(), "MPStream")
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onCreateWindow(
@@ -327,6 +381,7 @@ class PlayerActivity : AppCompatActivity() {
                 if (adBlockMode != AdBlockMode.OFF) {
                     view?.evaluateJavascript(AdBlocker.JS_SHIELD, null)
                 }
+                view?.evaluateJavascript(JS_STREAM_SNIFFER, null)
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
@@ -336,6 +391,7 @@ class PlayerActivity : AppCompatActivity() {
                 if (adBlockMode != AdBlockMode.OFF) {
                     view?.evaluateJavascript(AdBlocker.JS_SHIELD, null)
                 }
+                view?.evaluateJavascript(JS_STREAM_SNIFFER, null)
                 // Bridge VidLink postMessage progress updates back into Android SharedPreferences
                 view?.evaluateJavascript(
                     """
@@ -454,11 +510,19 @@ class PlayerActivity : AppCompatActivity() {
     private fun onStreamDetected(candidate: StreamSniffer.StreamCandidate) {
         if (isFinishing) return
         btnOpenNativeChip.visibility = View.VISIBLE
-        btnOpenNativeChip.text = "▶  Native (${candidate.kind.name})"
+        btnOpenNativeChip.text = if (candidate.isMaster) {
+            "▶  Native (${candidate.kind.name} HD)"
+        } else {
+            "▶  Native (${candidate.kind.name})"
+        }
         if (Store.isAutoNativePlayerEnabled(this) && !sniffer.handedOff) {
             handler.removeCallbacks(pendingHandoffRunnable)
-            // Manifests (HLS/DASH) beat plain files; wait 1.5s on MP4 so a manifest arriving late wins
-            val delayMs = if (candidate.kind == StreamSniffer.StreamKind.FILE) 1500L else 250L
+            // Wait longer on non-master or plain MP4 URLs so a master.m3u8 / 1080p stream arriving shortly after always wins
+            val delayMs = when {
+                candidate.kind == StreamSniffer.StreamKind.FILE -> 1800L
+                candidate.isMaster -> 300L
+                else -> 950L
+            }
             handler.postDelayed(pendingHandoffRunnable, delayMs)
         }
     }
@@ -482,6 +546,25 @@ class PlayerActivity : AppCompatActivity() {
         webView.onPause()
         webView.pauseTimers()
 
+        val sortedQualities = sniffer.qualityOptions.sortedByDescending { it.height }
+        val qUrls = ArrayList<String>()
+        val qLabels = ArrayList<String>()
+        val qHeights = ArrayList<Int>()
+        val qMimes = ArrayList<String>()
+        val qReferers = ArrayList<String>()
+        val qOrigins = ArrayList<String>()
+        val qCookies = ArrayList<String>()
+        sortedQualities.forEach {
+            qUrls.add(it.url)
+            qLabels.add(it.label)
+            qHeights.add(it.height)
+            qMimes.add(it.mimeType)
+            qReferers.add(it.referer)
+            qOrigins.add(it.origin)
+            qCookies.add(it.cookie)
+        }
+        val initialQualityLabel = sniffer.preferredQuality()?.label.orEmpty()
+
         nativePlayerLauncher.launch(Intent(this, NativePlayerActivity::class.java).apply {
             putExtra("streamUrl", c.url)
             putExtra("mimeType", c.kind.mimeType)
@@ -490,6 +573,14 @@ class PlayerActivity : AppCompatActivity() {
             putExtra("userAgent", c.userAgent)
             putExtra("cookie", c.cookie)
             putExtra("providerIndex", activeProviderIndex)
+            putExtra("initialQualityLabel", initialQualityLabel)
+            putStringArrayListExtra("qualityUrls", qUrls)
+            putStringArrayListExtra("qualityLabels", qLabels)
+            putIntegerArrayListExtra("qualityHeights", qHeights)
+            putStringArrayListExtra("qualityMimes", qMimes)
+            putStringArrayListExtra("qualityReferers", qReferers)
+            putStringArrayListExtra("qualityOrigins", qOrigins)
+            putStringArrayListExtra("qualityCookies", qCookies)
             putStringArrayListExtra("subtitleUrls", subUrls)
             putStringArrayListExtra("subtitleLabels", subLabels)
             putStringArrayListExtra("subtitleMimes", subMimes)
@@ -721,6 +812,16 @@ class PlayerActivity : AppCompatActivity() {
         webView.loadUrl("about:blank")
         webView.destroy()
         super.onDestroy()
+    }
+
+    inner class StreamJsonBridge {
+        @JavascriptInterface
+        fun onJson(jsonStr: String) {
+            val candidate = sniffer.recordJsonQualities(jsonStr, currentEmbedUrl, DESKTOP_UA)
+            if (candidate != null) {
+                runOnUiThread { onStreamDetected(candidate) }
+            }
+        }
     }
 
     inner class AdShieldBridge {
