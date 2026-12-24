@@ -53,12 +53,27 @@ class NativePlayerActivity : AppCompatActivity() {
     private lateinit var btnQuality: Button
     private lateinit var btnServer: Button
 
+    private data class QualityChoice(
+        val label: String,
+        val height: Int,
+        val url: String,
+        val mimeType: String,
+        val referer: String,
+        val origin: String,
+        val cookie: String
+    )
+
     private var player: ExoPlayer? = null
     private var mediaItem: MediaItem = MediaItem(0, "movie", "Untitled")
     private var season = 1
     private var episode = 1
     private var activeProviderIndex = 0
     private var providers: List<StreamProvider> = emptyList()
+    private var extraQualities: List<QualityChoice> = emptyList()
+    private var activeQualityUrl = ""
+    private var activeQualityLabel = ""
+    private var currentUserAgent = ""
+    private var currentSubtitles: List<Media3Item.SubtitleConfiguration> = emptyList()
     private var fallbackNotified = false
 
     private val handler = Handler(Looper.getMainLooper())
@@ -101,6 +116,29 @@ class NativePlayerActivity : AppCompatActivity() {
         val subtitleLabels = intent.getStringArrayListExtra("subtitleLabels") ?: arrayListOf()
         val subtitleMimes = intent.getStringArrayListExtra("subtitleMimes") ?: arrayListOf()
 
+        val qUrls = intent.getStringArrayListExtra("qualityUrls") ?: arrayListOf()
+        val qLabels = intent.getStringArrayListExtra("qualityLabels") ?: arrayListOf()
+        val qHeights = intent.getIntegerArrayListExtra("qualityHeights") ?: arrayListOf()
+        val qMimes = intent.getStringArrayListExtra("qualityMimes") ?: arrayListOf()
+        val qReferers = intent.getStringArrayListExtra("qualityReferers") ?: arrayListOf()
+        val qOrigins = intent.getStringArrayListExtra("qualityOrigins") ?: arrayListOf()
+        val qCookies = intent.getStringArrayListExtra("qualityCookies") ?: arrayListOf()
+        extraQualities = qUrls.mapIndexedNotNull { idx, qUrl ->
+            if (qUrl.isBlank()) null else QualityChoice(
+                label = qLabels.getOrNull(idx).orEmpty().ifBlank { "Quality ${idx + 1}" },
+                height = qHeights.getOrNull(idx) ?: 0,
+                url = qUrl,
+                mimeType = qMimes.getOrNull(idx).orEmpty().ifBlank { MimeTypes.VIDEO_MP4 },
+                referer = qReferers.getOrNull(idx).orEmpty().ifBlank { referer },
+                origin = qOrigins.getOrNull(idx).orEmpty().ifBlank { origin },
+                cookie = qCookies.getOrNull(idx).orEmpty().ifBlank { cookie }
+            )
+        }
+        activeQualityUrl = streamUrl
+        activeQualityLabel = intent.getStringExtra("initialQualityLabel").orEmpty()
+            .ifBlank { extraQualities.firstOrNull { it.url == streamUrl }?.label.orEmpty() }
+        currentUserAgent = userAgent
+
         providers = Store.getEnabledProviders(this)
         activeProviderIndex = intent.getIntExtra("providerIndex", 0)
             .coerceIn(0, (providers.size - 1).coerceAtLeast(0))
@@ -125,6 +163,9 @@ class NativePlayerActivity : AppCompatActivity() {
                 "${mediaItem.title}  ·  $serverName"
             }
         btnServer.text = "Server: $serverName"
+        if (activeQualityLabel.isNotBlank()) {
+            btnQuality.text = "Quality: $activeQualityLabel"
+        }
 
         btnServer.setOnClickListener { showServerDialog() }
         btnQuality.setOnClickListener { showQualityDialog() }
@@ -174,6 +215,7 @@ class NativePlayerActivity : AppCompatActivity() {
                 .setSelectionFlags(if (idx == 0) C.SELECTION_FLAG_DEFAULT else 0)
                 .build()
         }
+        currentSubtitles = subs
 
         val item = Media3Item.Builder()
             .setUri(Uri.parse(streamUrl))
@@ -335,6 +377,23 @@ class NativePlayerActivity : AppCompatActivity() {
             }
         }
 
+        if (candidates.size <= 1 && extraQualities.size > 1) {
+            val qLabels = extraQualities.map { q ->
+                val mark = if (q.url == activeQualityUrl || (activeQualityLabel.isNotBlank() && q.label == activeQualityLabel)) " ✓" else ""
+                "${q.label}$mark"
+            }.toTypedArray()
+            AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Video Quality")
+                .setItems(qLabels) { _, which ->
+                    val chosen = extraQualities[which]
+                    if (chosen.url != activeQualityUrl) {
+                        switchToQuality(chosen)
+                    }
+                }
+                .show()
+            return
+        }
+
         if (candidates.isEmpty()) {
             Toast.makeText(this, "Only one video quality available for this stream", Toast.LENGTH_SHORT).show()
             return
@@ -349,6 +408,39 @@ class NativePlayerActivity : AppCompatActivity() {
             .setTitle("Video Quality")
             .setItems(labels.toTypedArray()) { _, which -> actions[which]() }
             .show()
+    }
+
+    private fun switchToQuality(choice: QualityChoice) {
+        val exo = player ?: return
+        val posMs = exo.currentPosition
+        val resumePlaying = exo.playWhenReady
+        activeQualityUrl = choice.url
+        activeQualityLabel = choice.label
+        btnQuality.text = "Quality: ${choice.label}"
+
+        val headers = mutableMapOf<String, String>()
+        if (choice.referer.isNotBlank()) headers["Referer"] = choice.referer
+        if (choice.origin.isNotBlank()) headers["Origin"] = choice.origin
+        if (choice.cookie.isNotBlank()) headers["Cookie"] = choice.cookie
+
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(currentUserAgent)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(10_000)
+            .setReadTimeoutMs(15_000)
+            .setDefaultRequestProperties(headers)
+
+        val item = Media3Item.Builder()
+            .setUri(Uri.parse(choice.url))
+            .setMimeType(choice.mimeType)
+            .setSubtitleConfigurations(currentSubtitles)
+            .build()
+
+        exo.setMediaSource(DefaultMediaSourceFactory(dataSourceFactory).createMediaSource(item))
+        if (posMs > 0) exo.seekTo(posMs)
+        exo.playWhenReady = resumePlaying
+        exo.prepare()
+        Toast.makeText(this, "Switched to ${choice.label}", Toast.LENGTH_SHORT).show()
     }
 
     private fun showTrackDialog() {
