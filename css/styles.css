@@ -1079,6 +1079,58 @@ img {
   background: #000;
 }
 
+.player-stage:fullscreen,
+.player-stage:-webkit-full-screen {
+  border-radius: 0;
+  border: 0;
+  width: 100vw;
+  height: 100dvh;
+}
+
+.player-stage:fullscreen .player-frame-wrap,
+.player-stage:-webkit-full-screen .player-frame-wrap {
+  aspect-ratio: auto;
+  height: 100%;
+}
+
+/* Mobile / Safari auto-landscape theater mode when watching */
+@media (orientation: landscape) and (max-height: 540px) {
+  body:has(#watchView:not([hidden])) {
+    overflow: hidden;
+  }
+
+  body:has(#watchView:not([hidden])) #siteHeader,
+  body:has(#watchView:not([hidden])) .watch-topbar,
+  body:has(#watchView:not([hidden])) .server-panel,
+  body:has(#watchView:not([hidden])) .tv-episodes-panel,
+  body:has(#watchView:not([hidden])) footer {
+    display: none !important;
+  }
+
+  #watchView:not([hidden]) .watch-page {
+    padding: 0;
+    margin: 0;
+    max-width: none;
+  }
+
+  #watchView:not([hidden]) .player-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    width: 100vw;
+    height: 100dvh;
+  }
+
+  #watchView:not([hidden]) .player-frame-wrap {
+    aspect-ratio: auto;
+    width: 100%;
+    height: 100%;
+  }
+}
+
 .player-loader {
   position: absolute;
   inset: 0;

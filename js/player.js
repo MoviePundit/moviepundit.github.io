@@ -431,6 +431,26 @@
       window.MPApp.toast(saved ? 'Added to Watchlist' : 'Removed from Watchlist');
     });
 
+    el('fullscreenPlayerBtn')?.addEventListener('click', async () => {
+      const stage = el('playerStage');
+      if (!stage) return;
+      try {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          try { screen.orientation?.unlock?.(); } catch {}
+        } else {
+          if (stage.requestFullscreen) await stage.requestFullscreen();
+          else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
+          try { await screen.orientation?.lock?.('landscape'); } catch {}
+        }
+      } catch {
+        // Fallback: iOS Safari ignores programmatic fullscreen/lock on containers
+        window.MPApp.toast('Rotate your phone sideways for full landscape video');
+      }
+    });
+
     el('watchSeasonSelect').addEventListener('change', (e) => {
       const nextSeason = Number(e.target.value);
       window.location.hash = `#/watch/tv/${state.id}/${nextSeason}/1`;
