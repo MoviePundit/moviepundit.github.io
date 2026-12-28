@@ -212,7 +212,9 @@ object TmdbClient {
             posterPath = o.optString("poster_path", ""),
             backdropPath = o.optString("backdrop_path", ""),
             releaseDate = date,
-            voteAverage = o.optDouble("vote_average", 0.0)
+            voteAverage = o.optDouble("vote_average", 0.0),
+            voteCount = o.optInt("vote_count", 0),
+            popularity = o.optDouble("popularity", 0.0)
         )
     }
 }

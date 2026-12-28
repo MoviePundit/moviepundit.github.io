@@ -731,10 +731,120 @@
     document.body.style.overflow = '';
   }
 
+  let lastSearchItems = [];
+  let lastSearchQuery = '';
+  let lastSearchSort = 'weighted';
+
+  function computeMeanVote(items) {
+    const rated = items.filter((i) => (i.vote_count || 0) > 0 && (i.vote_average || 0) > 0);
+    if (rated.length < 5) return 6.7;
+    const sum = rated.reduce((acc, i) => acc + i.vote_average, 0);
+    return sum / rated.length;
+  }
+
+  // IMDb / Bayesian Weighted Rating: (v / (v + m)) * R + (m / (v + m)) * C
+  function computeWeightedRating(item, meanC = 6.7, minVotesM = 250) {
+    const v = Number(item?.vote_count) || 0;
+    const R = Number(item?.vote_average) || 0;
+    if (v <= 0) return meanC * 0.5;
+    return (v / (v + minVotesM)) * R + (minVotesM / (v + minVotesM)) * meanC;
+  }
+
+  function formatVoteCount(count) {
+    const n = Number(count) || 0;
+    if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
+    return String(n);
+  }
+
+  function sortSearchItems(items, mode) {
+    const copy = items.slice();
+    const meanC = computeMeanVote(copy);
+    switch (mode) {
+      case 'weighted':
+        return copy.sort((a, b) => computeWeightedRating(b, meanC) - computeWeightedRating(a, meanC));
+      case 'popularity':
+        return copy.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+      case 'year_desc':
+        return copy.sort((a, b) => (window.MPApi.getYear(b) || '0000').localeCompare(window.MPApi.getYear(a) || '0000'));
+      case 'year_asc':
+        return copy.sort((a, b) => (window.MPApi.getYear(a) || '9999').localeCompare(window.MPApi.getYear(b) || '9999'));
+      case 'rating':
+        return copy.sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0));
+      case 'relevance':
+      default:
+        return copy;
+    }
+  }
+
+  function renderSearchResults() {
+    const resultsEl = $('searchResults');
+    const countEl = $('searchCountLabel');
+    if (!lastSearchItems.length) {
+      if (countEl) countEl.textContent = '';
+      resultsEl.innerHTML = lastSearchQuery.length >= 2
+        ? `<div class="search-placeholder">No results for "${window.MPApi.escapeHtml(lastSearchQuery)}".</div>`
+        : `<div class="search-placeholder">Type at least 2 characters to search TMDB's catalog.</div>`;
+      return;
+    }
+
+    const meanC = computeMeanVote(lastSearchItems);
+    const sorted = sortSearchItems(lastSearchItems, lastSearchSort);
+    if (countEl) {
+      countEl.textContent = `${sorted.length} results` + (lastSearchSort === 'weighted' ? ` · Bayesian C=${meanC.toFixed(1)}, m=250` : '');
+    }
+
+    resultsEl.innerHTML = sorted
+      .map((item) => {
+        const poster = window.MPApi.imageUrl(item.poster_path, 'w154');
+        const year = window.MPApi.getYear(item);
+        const type = item.media_type;
+        const title = window.MPApi.getTitle(item);
+        const wr = computeWeightedRating(item, meanC);
+        const votes = item.vote_count || 0;
+        const ratingHtml = item.vote_average
+          ? `<span class="hero-rating">· ★ ${item.vote_average.toFixed(1)}</span>`
+          : '';
+        const extraHtml =
+          lastSearchSort === 'weighted' && votes > 0
+            ? `<span title="Weighted Score: ${wr.toFixed(2)} (${votes} votes)">· WR ${wr.toFixed(1)} (${formatVoteCount(votes)})</span>`
+            : votes > 0
+              ? `<span>· ${formatVoteCount(votes)} votes</span>`
+              : '';
+        return `
+          <button type="button" class="search-result-item" data-id="${item.id}" data-type="${type}">
+            ${
+              poster
+                ? `<img src="${poster}" alt="" class="search-result-poster">`
+                : `<div class="search-result-poster card-no-poster" style="font-size:0.65rem;padding:4px;">N/A</div>`
+            }
+            <div class="search-result-info">
+              <p class="search-result-title">${window.MPApi.escapeHtml(title)}</p>
+              <div class="search-result-meta">
+                <span>${type === 'tv' ? 'TV Series' : 'Movie'}</span>
+                ${year ? `<span>· ${year}</span>` : ''}
+                ${ratingHtml}
+                ${extraHtml}
+              </div>
+            </div>
+          </button>`;
+      })
+      .join('');
+
+    resultsEl.querySelectorAll('.search-result-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeSearchModal();
+        openDetailModal(btn.dataset.type, btn.dataset.id);
+      });
+    });
+  }
+
   async function runSearch(query) {
     const resultsEl = $('searchResults');
     const trimmed = query.trim();
+    lastSearchQuery = trimmed;
     if (trimmed.length < 2) {
+      lastSearchItems = [];
+      if ($('searchCountLabel')) $('searchCountLabel').textContent = '';
       resultsEl.innerHTML = `<div class="search-placeholder">Type at least 2 characters to search TMDB's catalog.</div>`;
       return;
     }
@@ -742,47 +852,10 @@
     resultsEl.innerHTML = `<div class="search-placeholder">Searching…</div>`;
     try {
       const data = await window.MPApi.searchMulti(trimmed);
-      const items = (data.results || [])
-        .filter((i) => i.media_type === 'movie' || i.media_type === 'tv')
-        .slice(0, 14);
-
-      if (!items.length) {
-        resultsEl.innerHTML = `<div class="search-placeholder">No results for "${window.MPApi.escapeHtml(trimmed)}".</div>`;
-        return;
-      }
-
-      resultsEl.innerHTML = items
-        .map((item) => {
-          const poster = window.MPApi.imageUrl(item.poster_path, 'w154');
-          const year = window.MPApi.getYear(item);
-          const type = item.media_type;
-          const title = window.MPApi.getTitle(item);
-          return `
-            <button type="button" class="search-result-item" data-id="${item.id}" data-type="${type}">
-              ${
-                poster
-                  ? `<img src="${poster}" alt="" class="search-result-poster">`
-                  : `<div class="search-result-poster card-no-poster" style="font-size:0.65rem;padding:4px;">N/A</div>`
-              }
-              <div class="search-result-info">
-                <p class="search-result-title">${window.MPApi.escapeHtml(title)}</p>
-                <div class="search-result-meta">
-                  <span>${type === 'tv' ? 'TV Series' : 'Movie'}</span>
-                  ${year ? `<span>· ${year}</span>` : ''}
-                  ${item.vote_average ? `<span class="hero-rating">· ★ ${item.vote_average.toFixed(1)}</span>` : ''}
-                </div>
-              </div>
-            </button>`;
-        })
-        .join('');
-
-      resultsEl.querySelectorAll('.search-result-item').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          closeSearchModal();
-          openDetailModal(btn.dataset.type, btn.dataset.id);
-        });
-      });
+      lastSearchItems = (data.results || []).filter((i) => i.media_type === 'movie' || i.media_type === 'tv');
+      renderSearchResults();
     } catch {
+      lastSearchItems = [];
       resultsEl.innerHTML = `<div class="search-placeholder">Search failed — check your API key or connection.</div>`;
     }
   }
@@ -978,6 +1051,10 @@
     $('searchInput').addEventListener('input', (e) => {
       clearTimeout(state.searchTimer);
       state.searchTimer = setTimeout(() => runSearch(e.target.value), 260);
+    });
+    $('searchSortSelect')?.addEventListener('change', (e) => {
+      lastSearchSort = e.target.value;
+      if (lastSearchItems.length) renderSearchResults();
     });
 
     // Detail Modal

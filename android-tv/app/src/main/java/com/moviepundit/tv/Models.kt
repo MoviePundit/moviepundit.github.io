@@ -9,6 +9,8 @@ data class MediaItem(
     val backdropPath: String = "",
     val releaseDate: String = "",
     val voteAverage: Double = 0.0,
+    val voteCount: Int = 0,
+    val popularity: Double = 0.0,
     val season: Int = 1,
     val episode: Int = 1,
     val progressSeconds: Double = 0.0,
@@ -16,6 +18,12 @@ data class MediaItem(
 ) {
     val year: String
         get() = if (releaseDate.length >= 4) releaseDate.substring(0, 4) else ""
+
+    fun weightedRating(meanC: Double = 6.7, minVotesM: Double = 250.0): Double {
+        if (voteCount <= 0) return meanC * 0.5
+        val v = voteCount.toDouble()
+        return (v / (v + minVotesM)) * voteAverage + (minVotesM / (v + minVotesM)) * meanC
+    }
 
     val posterUrl: String
         get() = if (posterPath.isNotEmpty()) "https://image.tmdb.org/t/p/w342$posterPath" else ""
