@@ -124,6 +124,8 @@ class PlayerActivity : AppCompatActivity() {
     private var adBlockMode = AdBlockMode.STRICT
     private val blockedCount = AtomicInteger(0)
     private val sniffer = StreamSniffer.Session()
+    private val triedProviders = mutableSetOf<Int>()
+    private var autoAdvanceScheduled = false
 
     private var cursorMode = false
     private var cursorX = 640f
@@ -140,6 +142,18 @@ class PlayerActivity : AppCompatActivity() {
     }
     private val hideLoaderRunnable = Runnable {
         if (!isFinishing) loadingView.visibility = View.GONE
+    }
+    private val autoNextServerRunnable = Runnable {
+        autoAdvanceScheduled = false
+        if (isFinishing || providers.isEmpty()) return@Runnable
+        val nextIdx = (1..providers.size)
+            .map { (activeProviderIndex + it) % providers.size }
+            .firstOrNull { !triedProviders.contains(it) }
+        if (nextIdx != null) {
+            activeProviderIndex = nextIdx
+            renderServerChips()
+            loadActiveStream(resetAttempts = false)
+        }
     }
     private val pendingHandoffRunnable = Runnable {
         if (!isFinishing && Store.isAutoNativePlayerEnabled(this) && !sniffer.handedOff) {
@@ -342,13 +356,7 @@ class PlayerActivity : AppCompatActivity() {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
                     loadingView.visibility = View.GONE
-                    val pName = providers[activeProviderIndex].name
-                    Toast.makeText(
-                        this@PlayerActivity,
-                        "$pName failed to load — press Next Server",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    showHud()
+                    autoNextServer("failed to load")
                 }
             }
 
@@ -360,14 +368,8 @@ class PlayerActivity : AppCompatActivity() {
                 super.onReceivedHttpError(view, request, errorResponse)
                 if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
                     loadingView.visibility = View.GONE
-                    val pName = providers[activeProviderIndex].name
                     val code = errorResponse?.statusCode ?: 0
-                    Toast.makeText(
-                        this@PlayerActivity,
-                        "$pName returned HTTP $code — try Next Server",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    showHud()
+                    autoNextServer("HTTP $code")
                 }
             }
 
@@ -482,7 +484,14 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadActiveStream() {
+    private fun loadActiveStream(resetAttempts: Boolean = true) {
+        if (resetAttempts) {
+            triedProviders.clear()
+        }
+        triedProviders.add(activeProviderIndex)
+        autoAdvanceScheduled = false
+        handler.removeCallbacks(autoNextServerRunnable)
+
         val provider = providers[activeProviderIndex]
         val startAt = Store.getSavedStartSeconds(this, mediaItem.id, mediaItem.mediaType, season, episode)
         val url = provider.buildUrl(mediaItem.mediaType, mediaItem.id, season, episode, startAt)
@@ -505,6 +514,34 @@ class PlayerActivity : AppCompatActivity() {
         updateHeaderText()
         webView.loadUrl(url, mapOf("Referer" to "https://moviepundit.github.io/"))
         scheduleHideHud()
+    }
+
+    private fun autoNextServer(reason: String) {
+        if (isFinishing || autoAdvanceScheduled || providers.isEmpty()) return
+        triedProviders.add(activeProviderIndex)
+        val currentName = providers[activeProviderIndex].name
+        val nextIdx = (1..providers.size)
+            .map { (activeProviderIndex + it) % providers.size }
+            .firstOrNull { !triedProviders.contains(it) }
+        if (nextIdx != null) {
+            autoAdvanceScheduled = true
+            val nextName = providers[nextIdx].name
+            val attempt = triedProviders.size + 1
+            Toast.makeText(
+                this,
+                "$currentName ($reason) — trying $nextName ($attempt/${providers.size})…",
+                Toast.LENGTH_SHORT
+            ).show()
+            handler.removeCallbacks(autoNextServerRunnable)
+            handler.postDelayed(autoNextServerRunnable, 600L)
+        } else {
+            Toast.makeText(
+                this,
+                "All ${providers.size} servers failed — try Reload or another title",
+                Toast.LENGTH_LONG
+            ).show()
+            showHud()
+        }
     }
 
     private fun onStreamDetected(candidate: StreamSniffer.StreamCandidate) {
@@ -807,6 +844,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacks(hideHudRunnable)
         handler.removeCallbacks(hideLoaderRunnable)
+        handler.removeCallbacks(autoNextServerRunnable)
         handler.removeCallbacks(pendingHandoffRunnable)
         handler.removeCallbacks(backLongPressRunnable)
         webView.loadUrl("about:blank")

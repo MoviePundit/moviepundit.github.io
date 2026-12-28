@@ -77,6 +77,7 @@
         const nextId = btn.dataset.providerId;
         if (nextId === state.providerId) return;
         state.providerId = nextId;
+        state.triedProviders = new Set();
         renderServerChips();
         loadEmbed();
       });
@@ -123,6 +124,9 @@
     // Apply sandbox before navigation so browser enforces popup/redirect blocking immediately
     applyAdShield(iframe);
 
+    if (!state.triedProviders) state.triedProviders = new Set();
+    state.triedProviders.add(provider.id);
+
     loaderText.textContent = `Connecting to ${provider.name}…`;
     loader.classList.remove('hidden');
 
@@ -131,6 +135,11 @@
       loader.classList.add('hidden');
       clearTimeout(state.loaderTimer);
     };
+    iframe.onerror = () => {
+      loader.classList.add('hidden');
+      clearTimeout(state.loaderTimer);
+      autoNextServer(`${provider.name} failed to load`);
+    };
     // Safety fallback so cross-origin embeds never stay hidden behind spinner
     state.loaderTimer = setTimeout(() => {
       loader.classList.add('hidden');
@@ -138,6 +147,21 @@
 
     iframe.src = url;
     recordHistoryEntry();
+  }
+
+  function autoNextServer(reason) {
+    const providers = getEnabledProviders();
+    if (!state.triedProviders) state.triedProviders = new Set();
+    state.triedProviders.add(state.providerId);
+    const next = providers.find((p) => !state.triedProviders.has(p.id));
+    if (next) {
+      window.MPApp.toast(`${reason} — trying ${next.name}…`);
+      state.providerId = next.id;
+      renderServerChips();
+      loadEmbed();
+    } else {
+      window.MPApp.toast('All servers failed — try Reload or another title');
+    }
   }
 
   function recordHistoryEntry(extra = {}) {
