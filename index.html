@@ -437,6 +437,17 @@
           </svg>
         </button>
       </div>
+      <div class="search-toolbar">
+        <span class="search-toolbar-count" id="searchCountLabel"></span>
+        <select class="select-control search-sort-select" id="searchSortSelect" aria-label="Sort search results">
+          <option value="weighted">Sort: Weighted Rating (Best)</option>
+          <option value="popularity">Sort: Most Popular</option>
+          <option value="year_desc">Sort: Year (Newest)</option>
+          <option value="year_asc">Sort: Year (Oldest)</option>
+          <option value="rating">Sort: Raw Rating</option>
+          <option value="relevance">Sort: TMDB Default</option>
+        </select>
+      </div>
       <div class="search-results" id="searchResults">
         <div class="search-placeholder">Type at least 2 characters to search TMDB's catalog.</div>
       </div>
