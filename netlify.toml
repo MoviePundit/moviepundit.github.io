@@ -2,6 +2,23 @@
   publish = "."
   command = ""
 
+[functions]
+  directory = "netlify/functions"
+  included_files = ["stremio-addon/addon.js"]
+
+# Stremio addon (hosted as a Netlify Function on /stremio/*)
+[[redirects]]
+  from = "/stremio"
+  to = "/.netlify/functions/stremio/"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/stremio/*"
+  to = "/.netlify/functions/stremio/:splat"
+  status = 200
+  force = true
+
 # Reverse proxy TMDB API & images through Netlify edge servers
 # (Bypasses ISP blocks on api.themoviedb.org, e.g. Jio/Airtel in India)
 [[redirects]]
