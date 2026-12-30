@@ -45,6 +45,52 @@ class PlayerActivity : AppCompatActivity() {
     private companion object {
         const val DESKTOP_UA =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+        const val STREAM_WATCHDOG_MS = 12_000L
+
+        val JS_STREAM_HEALTH: String = """
+            (function(){
+              if (window.__mpHealthTimer) return;
+              var deadPhrases = [
+                'media not found', 'movie not found', 'show not found', 'episode not found',
+                'video not found', 'file not found', 'source not found', 'no sources found',
+                'no stream', 'no streams', 'video unavailable', 'stream unavailable',
+                'content unavailable', 'has been removed', 'unable to find', 'could not find',
+                'error loading video', 'failed to load video', '404 not found',
+                'this video cannot be played', 'try another server', 'not available in your'
+              ];
+              var checks = 0;
+              function probe() {
+                checks++;
+                try {
+                  var v = document.querySelector('video');
+                  if (v && (v.readyState >= 2 || v.currentTime > 0 || (!v.paused && (v.currentSrc || v.src)))) {
+                    if (window.MPStreamHealth) window.MPStreamHealth.onAlive();
+                    clearInterval(window.__mpHealthTimer);
+                    window.__mpHealthTimer = null;
+                    return;
+                  }
+                  var raw = (document.body && document.body.innerText) ? document.body.innerText.trim() : '';
+                  if (raw.length > 0 && raw.length < 1500) {
+                    var lower = raw.toLowerCase();
+                    for (var i = 0; i < deadPhrases.length; i++) {
+                      if (lower.indexOf(deadPhrases[i]) !== -1) {
+                        if (window.MPStreamHealth) window.MPStreamHealth.onDead(deadPhrases[i]);
+                        clearInterval(window.__mpHealthTimer);
+                        window.__mpHealthTimer = null;
+                        return;
+                      }
+                    }
+                  }
+                } catch (_) {}
+                if (checks >= 6) {
+                  clearInterval(window.__mpHealthTimer);
+                  window.__mpHealthTimer = null;
+                }
+              }
+              window.__mpHealthTimer = setInterval(probe, 2000);
+              setTimeout(probe, 900);
+            })();
+        """.trimIndent()
 
         val JS_STREAM_SNIFFER: String = """
             (function(){
@@ -126,6 +172,7 @@ class PlayerActivity : AppCompatActivity() {
     private val sniffer = StreamSniffer.Session()
     private val triedProviders = mutableSetOf<Int>()
     private var autoAdvanceScheduled = false
+    @Volatile private var streamHealthy = false
 
     private var cursorMode = false
     private var cursorX = 640f
@@ -153,6 +200,11 @@ class PlayerActivity : AppCompatActivity() {
             activeProviderIndex = nextIdx
             renderServerChips()
             loadActiveStream(resetAttempts = false)
+        }
+    }
+    private val streamWatchdogRunnable = Runnable {
+        if (!isFinishing && !streamHealthy && !sniffer.handedOff) {
+            autoNextServer("no stream")
         }
     }
     private val pendingHandoffRunnable = Runnable {
@@ -264,6 +316,7 @@ class PlayerActivity : AppCompatActivity() {
         webView.addJavascriptInterface(AdShieldBridge(), "MPShield")
         webView.addJavascriptInterface(VidLinkBridge(), "MPProgress")
         webView.addJavascriptInterface(StreamJsonBridge(), "MPStream")
+        webView.addJavascriptInterface(StreamHealthBridge(), "MPStreamHealth")
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onCreateWindow(
@@ -394,6 +447,7 @@ class PlayerActivity : AppCompatActivity() {
                     view?.evaluateJavascript(AdBlocker.JS_SHIELD, null)
                 }
                 view?.evaluateJavascript(JS_STREAM_SNIFFER, null)
+                view?.evaluateJavascript(JS_STREAM_HEALTH, null)
                 // Bridge VidLink postMessage progress updates back into Android SharedPreferences
                 view?.evaluateJavascript(
                     """
@@ -830,6 +884,8 @@ class PlayerActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        handler.removeCallbacks(streamWatchdogRunnable)
+        handler.removeCallbacks(autoNextServerRunnable)
         webView.onPause()
         webView.pauseTimers()
     }
@@ -844,12 +900,30 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacks(hideHudRunnable)
         handler.removeCallbacks(hideLoaderRunnable)
+        handler.removeCallbacks(streamWatchdogRunnable)
         handler.removeCallbacks(autoNextServerRunnable)
         handler.removeCallbacks(pendingHandoffRunnable)
         handler.removeCallbacks(backLongPressRunnable)
         webView.loadUrl("about:blank")
         webView.destroy()
         super.onDestroy()
+    }
+
+    inner class StreamHealthBridge {
+        @JavascriptInterface
+        fun onAlive() {
+            streamHealthy = true
+            runOnUiThread { handler.removeCallbacks(streamWatchdogRunnable) }
+        }
+
+        @JavascriptInterface
+        fun onDead(reason: String) {
+            runOnUiThread {
+                if (!streamHealthy && !sniffer.handedOff) {
+                    autoNextServer(reason.ifBlank { "unavailable" })
+                }
+            }
+        }
     }
 
     inner class StreamJsonBridge {
