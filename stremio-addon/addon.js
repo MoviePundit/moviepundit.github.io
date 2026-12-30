@@ -4,7 +4,8 @@
  * MoviePundit Stremio Addon Core (Zero external npm dependencies)
  * Native-play only: extracts directly playable HLS/MP4/DASH stream URLs
  * (plus optional custom extractor endpoint via STREAM_EXTRACTOR_URL).
- * Never emits externalUrl browser links.
+ * Waits for slow extractors/probes to settle and emits detailed diagnostic logs
+ * whenever no native streams are found.
  */
 
 const DEFAULT_TMDB_KEY = '6bfb8e2d2933cc9cc5586ad5d076f34d';
@@ -17,12 +18,15 @@ const TMDB_BASES = [
   'https://moviepundit.netlify.app/api/tmdb',
 ];
 
+const EXTRACTOR_TIMEOUT_MS = 12_000;
+const PROBE_TIMEOUT_MS = 9_000;
+
 const manifest = {
   id: 'com.moviepundit.stremio',
-  version: '1.1.0',
+  version: '1.2.0',
   name: 'MoviePundit',
   description:
-    'Native Stremio playback only — extracts direct HLS/MP4/DASH streams (with optional STREAM_EXTRACTOR_URL support).',
+    'Native Stremio playback only — waits for direct HLS/MP4/DASH extraction (with diagnostic logging and optional STREAM_EXTRACTOR_URL).',
   resources: ['stream'],
   types: ['movie', 'series'],
   idPrefixes: ['tt', 'tmdb:'],
@@ -36,7 +40,11 @@ const manifest = {
 const imdbCache = new Map();
 const IMDB_CACHE_TTL_MS = 60 * 60 * 1000;
 
-async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 9000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -44,6 +52,21 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchWithRetry(url, options = {}, timeoutMs = 9000, retries = 1) {
+  let lastErr = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fetchWithTimeout(url, options, timeoutMs);
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) {
+        await sleep(350);
+      }
+    }
+  }
+  throw lastErr;
 }
 
 /**
@@ -71,34 +94,57 @@ function parseStremioId(rawId) {
   };
 }
 
-async function resolveTmdbId(type, parsed, tmdbKey) {
-  if (parsed.tmdbId) return parsed.tmdbId;
-  if (!parsed.imdbId || !parsed.imdbId.startsWith('tt')) return null;
+async function resolveTmdbId(type, parsed, tmdbKey, logs) {
+  if (parsed.tmdbId) {
+    logs.push({ step: 'tmdb', status: 'direct', tmdbId: parsed.tmdbId });
+    return parsed.tmdbId;
+  }
+  if (!parsed.imdbId || !parsed.imdbId.startsWith('tt')) {
+    logs.push({ step: 'tmdb', status: 'invalid_id', rawId: parsed.imdbId });
+    return null;
+  }
 
   const cacheKey = `${type}:${parsed.imdbId}`;
   const hit = imdbCache.get(cacheKey);
   if (hit && Date.now() - hit.ts < IMDB_CACHE_TTL_MS) {
+    logs.push({ step: 'tmdb', status: 'cache_hit', imdbId: parsed.imdbId, tmdbId: hit.tmdbId });
     return hit.tmdbId;
   }
 
   const key = tmdbKey || DEFAULT_TMDB_KEY;
   for (const base of TMDB_BASES) {
+    const t0 = Date.now();
     try {
       const url = `${base}/find/${encodeURIComponent(parsed.imdbId)}?api_key=${encodeURIComponent(key)}&external_source=imdb_id`;
-      const res = await fetchWithTimeout(url, {}, 4500);
-      if (!res.ok) continue;
+      const res = await fetchWithTimeout(url, {}, 6000);
+      const ms = Date.now() - t0;
+      if (!res.ok) {
+        logs.push({ step: 'tmdb', base, httpStatus: res.status, ms, status: 'http_error' });
+        continue;
+      }
       const ct = res.headers.get('content-type') || '';
-      if (!ct.includes('application/json')) continue;
+      if (!ct.includes('application/json')) {
+        logs.push({ step: 'tmdb', base, contentType: ct, ms, status: 'non_json' });
+        continue;
+      }
       const data = await res.json();
       const list = type === 'series' ? data.tv_results : data.movie_results;
       const match = (list && list[0]) || data.movie_results?.[0] || data.tv_results?.[0];
       if (match && match.id) {
         const tmdbId = String(match.id);
         imdbCache.set(cacheKey, { tmdbId, ts: Date.now() });
+        logs.push({ step: 'tmdb', base, imdbId: parsed.imdbId, tmdbId, ms, status: 'ok' });
         return tmdbId;
       }
-    } catch {
-      // try next TMDB base
+      logs.push({ step: 'tmdb', base, imdbId: parsed.imdbId, ms, status: 'no_match' });
+    } catch (err) {
+      logs.push({
+        step: 'tmdb',
+        base,
+        ms: Date.now() - t0,
+        status: 'error',
+        error: err?.name === 'AbortError' ? 'timeout' : (err?.message || String(err)),
+      });
     }
   }
   return null;
@@ -135,42 +181,57 @@ function normalizeDirectStream(entry, sourceName) {
 }
 
 /**
- * Best-effort Option 3 extraction:
- * 1) Optional custom extractor endpoint via env.STREAM_EXTRACTOR_URL
- *    (e.g. self-hosted residential/MediaFlow extractor returning { streams: [{ url, quality, source, headers }] })
- * 2) Lightweight HTML/JSON regex scan of public embed endpoints for exposed .m3u8/.mp4 links.
+ * Waits for all extraction tasks (custom STREAM_EXTRACTOR_URL + direct endpoint probes)
+ * to finish before returning, recording detailed per-source diagnostics into `logs`.
  */
-async function extractDirectStreams(type, tmdbId, season, episode, env = {}) {
+async function extractDirectStreams(type, tmdbId, season, episode, env = {}, logs = []) {
   const results = [];
   const tasks = [];
 
   if (env.STREAM_EXTRACTOR_URL) {
     tasks.push(
       (async () => {
+        const t0 = Date.now();
+        const base = env.STREAM_EXTRACTOR_URL.replace(/\/+$/, '');
         try {
-          const base = env.STREAM_EXTRACTOR_URL.replace(/\/+$/, '');
           const qs = new URLSearchParams({
             type: type === 'series' ? 'tv' : 'movie',
             tmdbId,
             ...(season != null ? { season: String(season) } : {}),
             ...(episode != null ? { episode: String(episode) } : {}),
           });
-          const res = await fetchWithTimeout(`${base}?${qs.toString()}`, {}, 6000);
-          if (!res.ok) return;
+          const res = await fetchWithRetry(`${base}?${qs.toString()}`, {}, EXTRACTOR_TIMEOUT_MS, 1);
+          const ms = Date.now() - t0;
+          if (!res.ok) {
+            logs.push({ source: 'STREAM_EXTRACTOR_URL', httpStatus: res.status, ms, found: 0, status: 'http_error' });
+            return;
+          }
           const data = await res.json();
           const list = Array.isArray(data?.streams) ? data.streams : [];
+          let added = 0;
           for (const item of list) {
             const norm = normalizeDirectStream(item, item.source || 'Extractor');
-            if (norm) results.push(norm);
+            if (norm) {
+              results.push(norm);
+              added++;
+            }
           }
-        } catch {
-          // ignore extractor errors; fallback links remain
+          logs.push({ source: 'STREAM_EXTRACTOR_URL', httpStatus: res.status, ms, found: added, status: added > 0 ? 'ok' : 'empty' });
+        } catch (err) {
+          logs.push({
+            source: 'STREAM_EXTRACTOR_URL',
+            ms: Date.now() - t0,
+            found: 0,
+            status: 'error',
+            error: err?.name === 'AbortError' ? `timeout (${EXTRACTOR_TIMEOUT_MS}ms)` : (err?.message || String(err)),
+          });
         }
       })()
     );
+  } else {
+    logs.push({ source: 'STREAM_EXTRACTOR_URL', status: 'not_configured', found: 0 });
   }
 
-  // Lightweight direct .m3u8/.mp4 probe on fast embed responses (skips obfuscated/decoy URLs)
   const probeTargets = [
     {
       name: 'VidSrc SH',
@@ -193,8 +254,9 @@ async function extractDirectStreams(type, tmdbId, season, episode, env = {}) {
   for (const target of probeTargets) {
     tasks.push(
       (async () => {
+        const t0 = Date.now();
         try {
-          const res = await fetchWithTimeout(
+          const res = await fetchWithRetry(
             target.url,
             {
               headers: {
@@ -203,13 +265,30 @@ async function extractDirectStreams(type, tmdbId, season, episode, env = {}) {
                 Origin: target.referer.replace(/\/$/, ''),
               },
             },
-            3800
+            PROBE_TIMEOUT_MS,
+            1
           );
-          if (!res.ok) return;
+          const ms = Date.now() - t0;
           const text = await res.text();
-          if (!text || text.length > 262144) return;
+          if (!res.ok) {
+            logs.push({
+              source: target.name,
+              httpStatus: res.status,
+              ms,
+              bytes: text.length,
+              found: 0,
+              status: 'http_error',
+              snippet: text.replace(/\s+/g, ' ').slice(0, 140),
+            });
+            return;
+          }
+          if (!text || text.length > 262144) {
+            logs.push({ source: target.name, httpStatus: res.status, ms, bytes: text.length, found: 0, status: 'empty_or_too_large' });
+            return;
+          }
           const matches = text.match(/https?:\/\/[^"'\\\s<>]+?\.(?:m3u8|mp4|mpd)(?:\?[^"'\\\s<>]*)?/gi) || [];
           const seen = new Set();
+          let added = 0;
           for (const rawUrl of matches) {
             if (seen.has(rawUrl) || !isUsableDirectUrl(rawUrl)) continue;
             seen.add(rawUrl);
@@ -222,15 +301,35 @@ async function extractDirectStreams(type, tmdbId, season, episode, env = {}) {
               },
               target.name
             );
-            if (norm) results.push(norm);
+            if (norm) {
+              results.push(norm);
+              added++;
+            }
           }
-        } catch {
-          // silently skip blocked/unreachable targets
+          logs.push({
+            source: target.name,
+            httpStatus: res.status,
+            ms,
+            bytes: text.length,
+            rawMatches: matches.length,
+            found: added,
+            status: added > 0 ? 'ok' : 'no_direct_url',
+            ...(added === 0 ? { snippet: text.replace(/\s+/g, ' ').slice(0, 140) } : {}),
+          });
+        } catch (err) {
+          logs.push({
+            source: target.name,
+            ms: Date.now() - t0,
+            found: 0,
+            status: 'error',
+            error: err?.name === 'AbortError' ? `timeout (${PROBE_TIMEOUT_MS}ms)` : (err?.message || String(err)),
+          });
         }
       })()
     );
   }
 
+  // Wait for every extractor & probe to finish before responding
   await Promise.allSettled(tasks);
 
   // Deduplicate by URL
@@ -245,17 +344,41 @@ async function extractDirectStreams(type, tmdbId, season, episode, env = {}) {
   return unique;
 }
 
-async function handleStreamRequest(type, rawId, env = {}) {
+async function handleStreamRequest(type, rawId, env = {}, options = {}) {
+  const startedAt = Date.now();
+  const logs = [];
+
   if (type !== 'movie' && type !== 'series') {
-    return { streams: [] };
-  }
-  const parsed = parseStremioId(rawId);
-  const tmdbId = await resolveTmdbId(type, parsed, env.TMDB_API_KEY);
-  if (!tmdbId) {
-    return { streams: [] };
+    logs.push({ step: 'validate', status: 'unsupported_type', type });
+    console.warn('[MoviePundit Stremio] Unsupported stream type:', JSON.stringify({ type, rawId, logs }));
+    return options.debug ? { streams: [], tmdbId: null, durationMs: Date.now() - startedAt, logs } : { streams: [] };
   }
 
-  const direct = await extractDirectStreams(type, tmdbId, parsed.season, parsed.episode, env);
+  const parsed = parseStremioId(rawId);
+  const tmdbId = await resolveTmdbId(type, parsed, env.TMDB_API_KEY, logs);
+  if (!tmdbId) {
+    console.warn('[MoviePundit Stremio] Could not resolve TMDB ID:', JSON.stringify({ type, rawId, durationMs: Date.now() - startedAt, logs }));
+    return options.debug ? { streams: [], tmdbId: null, durationMs: Date.now() - startedAt, logs } : { streams: [] };
+  }
+
+  const direct = await extractDirectStreams(type, tmdbId, parsed.season, parsed.episode, env, logs);
+  const durationMs = Date.now() - startedAt;
+
+  if (direct.length === 0) {
+    console.warn(
+      '[MoviePundit Stremio] No native streams found:',
+      JSON.stringify({ type, rawId, tmdbId, durationMs, logs })
+    );
+  } else if (env.DEBUG === '1' || options.debug) {
+    console.log(
+      '[MoviePundit Stremio] Extracted native streams:',
+      JSON.stringify({ type, rawId, tmdbId, count: direct.length, durationMs, logs })
+    );
+  }
+
+  if (options.debug) {
+    return { streams: direct, tmdbId, durationMs, logs };
+  }
   return { streams: direct };
 }
 
