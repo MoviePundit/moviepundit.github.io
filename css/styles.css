@@ -2130,7 +2130,7 @@ body.lights-off .apk-banner {
 }
 
 /* ==========================================================================
-   Stremio-Style UI Mode Toggle & Obsidian-Violet Board Theme
+   Stremio Web v5 Exact-Style UI Mode (Toggleable: Classic ↔ Stremio)
    ========================================================================== */
 
 .ui-mode-pill {
@@ -2138,10 +2138,10 @@ body.lights-off .apk-banner {
   align-items: center;
   gap: 7px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 13px;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 0.78rem;
@@ -2152,7 +2152,7 @@ body.lights-off .apk-banner {
 }
 
 .ui-mode-pill:hover {
-  background: rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .ui-mode-dot {
@@ -2160,64 +2160,162 @@ body.lights-off .apk-banner {
   height: 8px;
   border-radius: 50%;
   background: #7b5bf5;
-  box-shadow: 0 0 8px rgba(123, 91, 245, 0.8);
+  box-shadow: 0 0 8px rgba(123, 91, 245, 0.85);
 }
 
 body.ui-stremio .ui-mode-dot {
   background: #e50914;
-  box-shadow: 0 0 8px rgba(229, 9, 20, 0.8);
+  box-shadow: 0 0 8px rgba(229, 9, 20, 0.85);
 }
 
 /* Hidden in Classic UI mode */
-.stremio-rail {
-  display: none;
-}
-
+.stremio-rail,
 .stremio-streams-panel {
   display: none;
 }
 
-/* Stremio UI Mode Overrides */
+/* Core Stremio Web v5 Palette & Full-Bleed Violet Gradient */
 body.ui-stremio {
   --bg: #0c0b14;
-  --bg-elevated: #131120;
-  --bg-surface: #1b182d;
-  --bg-hover: #25213d;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(154, 130, 255, 0.32);
+  --bg-elevated: #141126;
+  --bg-surface: #1d1933;
+  --bg-hover: #292347;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
   --accent: #7b5bf5;
   --accent-hover: #9176ff;
-  --accent-soft: rgba(123, 91, 245, 0.18);
-  background: radial-gradient(circle at top right, #1e183b 0%, #0c0b14 48%);
+  --accent-soft: rgba(123, 91, 245, 0.22);
+  --header-h: 64px;
+  background: radial-gradient(ellipse at 25% 0%, #24164a 0%, #130e27 42%, #0c0b14 100%) fixed;
 }
 
+/* Hide Netflix hero banner on Board — go straight into Stremio poster rows */
+body.ui-stremio .hero,
+body.ui-stremio #heroSection {
+  display: none !important;
+}
+
+body.ui-stremio .shelves-container {
+  padding-top: calc(var(--header-h) + 22px);
+}
+
+body.ui-stremio .shelf {
+  margin-bottom: 32px;
+}
+
+body.ui-stremio .shelf-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* Stremio Frosted Pill Search Trigger in Header */
+body.ui-stremio .search-trigger {
+  flex: 1 1 320px;
+  max-width: 480px;
+  height: 40px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0 16px;
+  justify-content: flex-start;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+body.ui-stremio .search-trigger:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
+body.ui-stremio .header-actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+body.ui-stremio .header-actions .ui-mode-pill {
+  margin-left: auto;
+}
+
+/* Stremio Borderless 2:3 Poster Cards */
+body.ui-stremio .media-card {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+body.ui-stremio .media-card .card-poster-wrap {
+  border-radius: 10px;
+  overflow: hidden;
+  background: #171426;
+  transition: transform 180ms var(--ease), box-shadow 180ms var(--ease);
+}
+
+body.ui-stremio .media-card:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+body.ui-stremio .media-card:hover .card-poster-wrap {
+  transform: scale(1.035);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.88), 0 16px 38px rgba(123, 91, 245, 0.32);
+}
+
+body.ui-stremio .card-info {
+  padding: 8px 2px 2px;
+  text-align: center;
+}
+
+body.ui-stremio .card-title {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+body.ui-stremio .card-meta {
+  display: none;
+}
+
+body.ui-stremio .card-badge,
+body.ui-stremio .card-rating {
+  border-radius: 6px;
+  background: rgba(12, 11, 20, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Slim Left Navigation Rail (Desktop >= 860px) */
 @media (min-width: 860px) {
   body.ui-stremio .stremio-rail {
     position: fixed;
     top: 0;
     left: 0;
     bottom: 0;
-    width: 82px;
+    width: 88px;
     z-index: 220;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 14px 8px;
-    gap: 14px;
-    background: rgba(13, 11, 22, 0.96);
-    border-right: 1px solid rgba(255, 255, 255, 0.07);
-    backdrop-filter: blur(14px);
+    padding: 16px 8px;
+    gap: 10px;
+    background: rgba(11, 9, 20, 0.88);
+    border-right: 1px solid rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(18px);
   }
 
   body.ui-stremio .rail-brand {
     display: grid;
     place-items: center;
-    width: 46px;
-    height: 46px;
+    width: 44px;
+    height: 44px;
     border-radius: 14px;
     overflow: hidden;
-    border: 1px solid rgba(154, 130, 255, 0.35);
-    box-shadow: 0 6px 20px rgba(123, 91, 245, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    margin-bottom: 10px;
   }
 
   body.ui-stremio .rail-brand img {
@@ -2230,41 +2328,40 @@ body.ui-stremio {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     width: 100%;
     flex: 1;
-    margin-top: 8px;
   }
 
   body.ui-stremio .rail-item {
-    width: 64px;
-    min-height: 54px;
+    width: 68px;
+    min-height: 58px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 5px;
     border: 0;
-    border-radius: 14px;
+    border-radius: 16px;
     background: transparent;
-    color: var(--ink-secondary);
+    color: rgba(255, 255, 255, 0.58);
     text-decoration: none;
     font-family: var(--font-body);
     font-size: 0.68rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background 150ms var(--ease), color 150ms var(--ease);
+    transition: background 150ms var(--ease), color 150ms var(--ease), box-shadow 150ms var(--ease);
   }
 
   body.ui-stremio .rail-item:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: var(--ink);
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
   }
 
   body.ui-stremio .rail-item.active {
-    background: var(--accent-soft);
-    color: #ffffff;
-    box-shadow: inset 0 0 0 1px rgba(123, 91, 245, 0.45);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 6px 20px rgba(123, 91, 245, 0.25);
   }
 
   body.ui-stremio .rail-bottom {
@@ -2272,9 +2369,16 @@ body.ui-stremio {
   }
 
   body.ui-stremio .site-header {
-    left: 82px;
-    background: rgba(12, 11, 20, 0.78);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    left: 88px;
+    background: linear-gradient(180deg, rgba(12, 11, 20, 0.88) 0%, rgba(12, 11, 20, 0) 100%);
+    border-bottom: 0;
+    backdrop-filter: none;
+  }
+
+  body.ui-stremio .site-header.solid {
+    background: rgba(12, 11, 20, 0.86);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   }
 
   body.ui-stremio .site-header .primary-nav,
@@ -2283,114 +2387,162 @@ body.ui-stremio {
   }
 
   body.ui-stremio .header-inner {
-    justify-content: flex-end;
+    max-width: none;
+    padding: 0 28px;
   }
 
   body.ui-stremio main,
   body.ui-stremio footer {
-    margin-left: 82px;
+    margin-left: 88px;
   }
 }
 
-/* Stremio-style Board Cards */
-body.ui-stremio .media-card {
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(27, 24, 45, 0.65);
+/* Discover Filter Bar — Stremio Frosted Pills */
+body.ui-stremio .filter-panel {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-bottom: 22px;
 }
 
-body.ui-stremio .media-card:hover {
-  border-color: rgba(154, 130, 255, 0.55);
-  box-shadow: 0 14px 36px rgba(123, 91, 245, 0.22);
+body.ui-stremio .select-control,
+body.ui-stremio .filter-pill {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
 }
 
-/* Stremio-style Two-Column Detail Modal with Right-Side Stream Picker */
+body.ui-stremio .filter-pill.is-active {
+  background: #fff;
+  border-color: #fff;
+  color: #0c0b14;
+}
+
+/* Meta Detail Modal — Exact Stremio 2-Column Backdrop + Stream List */
 body.ui-stremio .detail-modal-panel {
-  max-width: 1080px;
-  background: #12101f;
-  border: 1px solid rgba(154, 130, 255, 0.2);
+  max-width: 1160px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #1b1334 0%, #0d0b17 65%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.8);
+}
+
+body.ui-stremio .detail-hero {
+  min-height: 250px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 body.ui-stremio .detail-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.9fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.9fr);
+  gap: 28px;
+  padding: 24px 28px 28px;
   align-items: start;
 }
 
 body.ui-stremio .stremio-streams-panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  background: rgba(12, 11, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  gap: 0;
+  background: rgba(8, 7, 15, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
-  padding: 14px;
+  overflow: hidden;
+  backdrop-filter: blur(18px);
 }
 
 .stremio-streams-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ink-secondary);
-  margin-bottom: 4px;
+  color: rgba(255, 255, 255, 0.65);
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .stremio-stream-item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(27, 24, 45, 0.85);
+  gap: 14px;
+  padding: 13px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: transparent;
   color: var(--ink);
   text-decoration: none;
   cursor: pointer;
-  transition: border-color 150ms var(--ease), background 150ms var(--ease), transform 120ms var(--ease);
+  transition: background 140ms var(--ease);
+}
+
+.stremio-stream-item:last-child {
+  border-bottom: 0;
+}
+
+.stremio-stream-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #7b5bf5;
+  opacity: 0;
+  transition: opacity 140ms var(--ease);
 }
 
 .stremio-stream-item:hover {
-  border-color: var(--accent);
-  background: rgba(123, 91, 245, 0.16);
-  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.stremio-stream-item:hover::before {
+  opacity: 1;
 }
 
 .stremio-stream-name {
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 700;
   color: #fff;
 }
 
 .stremio-stream-sub {
   font-size: 0.74rem;
-  color: var(--ink-secondary);
+  color: rgba(255, 255, 255, 0.58);
   margin-top: 2px;
 }
 
 .stremio-stream-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.7rem;
   font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: #c8baff;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(123, 91, 245, 0.22);
+  border: 1px solid rgba(154, 130, 255, 0.35);
+  color: #d6ccff;
   white-space: nowrap;
 }
 
 @media (max-width: 780px) {
   body.ui-stremio .detail-body {
     grid-template-columns: 1fr;
+    padding: 18px;
   }
 
   .ui-mode-pill {
     padding: 0 10px;
     font-size: 0.72rem;
     height: 32px;
+  }
+
+  body.ui-stremio .search-trigger {
+    flex: 1 1 auto;
+    max-width: none;
   }
 }
