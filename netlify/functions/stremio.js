@@ -42,7 +42,7 @@ function landingResponse(host) {
 <body>
   <div class="card">
     <h1>Movie<span>Pundit</span> Addon</h1>
-    <p>Combines best-effort direct HLS/MP4 stream extraction with guaranteed multi-server fallback links for Stremio.</p>
+    <p>Extracts direct HLS/MP4/DASH streams for native playback inside Stremio.</p>
     <a class="btn" href="${stremioLink}">Install in Stremio</a>
     <code>${manifestUrl}</code>
   </div>

@@ -2,15 +2,12 @@
 
 /**
  * MoviePundit Stremio Addon Core (Zero external npm dependencies)
- * Mixes:
- *  - Option 3 (Direct streams): Best-effort server-side extraction of playable HLS/MP4 URLs
- *    plus optional custom extractor endpoint (STREAM_EXTRACTOR_URL).
- *  - Option 2 (Fallback links): Guaranteed externalUrl entries opening MoviePundit Web Player
- *    and individual embed servers so playback never comes up empty.
+ * Native-play only: extracts directly playable HLS/MP4/DASH stream URLs
+ * (plus optional custom extractor endpoint via STREAM_EXTRACTOR_URL).
+ * Never emits externalUrl browser links.
  */
 
 const DEFAULT_TMDB_KEY = '6bfb8e2d2933cc9cc5586ad5d076f34d';
-const DEFAULT_WEB_BASE = 'https://moviepundit.netlify.app';
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
 
@@ -20,57 +17,12 @@ const TMDB_BASES = [
   'https://moviepundit.netlify.app/api/tmdb',
 ];
 
-const PROVIDERS = [
-  {
-    id: 'vidlink',
-    name: 'VidLink',
-    tag: 'HD',
-    movie: (id) => `https://vidlink.pro/movie/${id}?primaryColor=e50914&autoplay=true`,
-    series: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}?primaryColor=e50914&autoplay=true&nextbutton=true`,
-  },
-  {
-    id: 'vidsrc_sh',
-    name: 'VidSrc SH',
-    tag: 'HD',
-    movie: (id) => `https://vidsrc.sh/embed/movie?tmdb=${id}`,
-    series: (id, s, e) => `https://vidsrc.sh/embed/tv?tmdb=${id}&season=${s}&episode=${e}`,
-  },
-  {
-    id: 'vidsrc_to',
-    name: 'VidSrc TO',
-    tag: 'HD',
-    movie: (id) => `https://vidsrc.to/embed/movie/${id}`,
-    series: (id, s, e) => `https://vidsrc.to/embed/tv/${id}/${s}/${e}`,
-  },
-  {
-    id: 'autoembed',
-    name: 'AutoEmbed',
-    tag: 'Auto',
-    movie: (id) => `https://autoembed.me/movie/tmdb/${id}`,
-    series: (id, s, e) => `https://autoembed.me/tv/tmdb/${id}-${s}-${e}`,
-  },
-  {
-    id: 'vidfast',
-    name: 'VidFast',
-    tag: 'Fast',
-    movie: (id) => `https://vidfast.vc/movie/${id}`,
-    series: (id, s, e) => `https://vidfast.vc/tv/${id}/${s}/${e}`,
-  },
-  {
-    id: '2embed',
-    name: '2Embed',
-    tag: 'Alt',
-    movie: (id) => `https://www.2embed.cc/embed/${id}`,
-    series: (id, s, e) => `https://www.2embed.cc/embedtv/${id}&s=${s}&e=${e}`,
-  },
-];
-
 const manifest = {
   id: 'com.moviepundit.stremio',
-  version: '1.0.0',
+  version: '1.1.0',
   name: 'MoviePundit',
   description:
-    'Best-effort direct HLS/MP4 stream resolution + MoviePundit multi-server fallback links (VidLink, VidSrc, AutoEmbed, VidFast, 2Embed).',
+    'Native Stremio playback only — extracts direct HLS/MP4/DASH streams (with optional STREAM_EXTRACTOR_URL support).',
   resources: ['stream'],
   types: ['movie', 'series'],
   idPrefixes: ['tt', 'tmdb:'],
@@ -293,36 +245,6 @@ async function extractDirectStreams(type, tmdbId, season, episode, env = {}) {
   return unique;
 }
 
-/**
- * Option 2 guaranteed fallback streams: open MoviePundit Web Player or each embed server directly.
- */
-function buildFallbackStreams(type, tmdbId, season, episode, webBase) {
-  const cleanWeb = (webBase || DEFAULT_WEB_BASE).replace(/\/+$/, '');
-  const isSeries = type === 'series' && season != null && episode != null;
-  const webUrl = isSeries
-    ? `${cleanWeb}/#/watch/tv/${tmdbId}/${season}/${episode}`
-    : `${cleanWeb}/#/watch/movie/${tmdbId}`;
-
-  const streams = [
-    {
-      name: 'MoviePundit\nWeb Player',
-      title: 'Open in MoviePundit (All Servers + Controls)',
-      externalUrl: webUrl,
-    },
-  ];
-
-  for (const p of PROVIDERS) {
-    const embedUrl = isSeries ? p.series(tmdbId, season, episode) : p.movie(tmdbId);
-    streams.push({
-      name: `MoviePundit\n${p.name}`,
-      title: `${p.name} · ${p.tag} (Open in Browser)`,
-      externalUrl: embedUrl,
-    });
-  }
-
-  return streams;
-}
-
 async function handleStreamRequest(type, rawId, env = {}) {
   if (type !== 'movie' && type !== 'series') {
     return { streams: [] };
@@ -334,8 +256,7 @@ async function handleStreamRequest(type, rawId, env = {}) {
   }
 
   const direct = await extractDirectStreams(type, tmdbId, parsed.season, parsed.episode, env);
-  const fallback = buildFallbackStreams(type, tmdbId, parsed.season, parsed.episode, env.WEB_PLAYER_URL);
-  return { streams: [...direct, ...fallback] };
+  return { streams: direct };
 }
 
 module.exports = {
@@ -343,6 +264,5 @@ module.exports = {
   parseStremioId,
   resolveTmdbId,
   extractDirectStreams,
-  buildFallbackStreams,
   handleStreamRequest,
 };

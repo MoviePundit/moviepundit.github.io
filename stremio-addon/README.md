@@ -1,10 +1,14 @@
 # MoviePundit Stremio Addon
 
-Combines:
-- **Direct stream extraction (Option 3, best-effort):** Attempts to return directly playable `.m3u8` / `.mp4` / `.mpd` URLs (with `proxyHeaders`) and supports plugging in your own extractor via `STREAM_EXTRACTOR_URL`.
-- **Fallback browser links (Option 2, guaranteed):** Always includes **MoviePundit Web Player** and each server (`VidLink`, `VidSrc SH`, `VidSrc TO`, `AutoEmbed`, `VidFast`, `2Embed`) via `externalUrl` so no movie or episode comes up empty.
+Extracts **directly playable `.m3u8` / `.mp4` / `.mpd` stream URLs** (with `behaviorHints.proxyHeaders`) for **native playback inside Stremio** only — no `externalUrl` browser fallback links.
 
 Zero external npm dependencies (requires Node.js 18+).
+
+## Install (via Netlify)
+
+After merging PR #19 and deploying on Netlify:
+- Landing page: `https://moviepundit.netlify.app/stremio/`
+- Manifest URL: `https://moviepundit.netlify.app/stremio/manifest.json`
 
 ## Run Locally
 
@@ -13,25 +17,14 @@ cd stremio-addon
 node server.js
 ```
 
-Open `http://127.0.0.1:7000` and click **Install in Stremio**, or paste:
-
-```
-http://127.0.0.1:7000/manifest.json
-```
+Open `http://127.0.0.1:7000` and click **Install in Stremio**, or paste `http://127.0.0.1:7000/manifest.json` into Stremio's **Addons → Add Addon** bar.
 
 ## Optional Environment Variables
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
-| `PORT` | `7000` | HTTP server port |
+| `PORT` | `7000` | HTTP server port (standalone mode) |
 | `TMDB_API_KEY` | built-in key | Converts Stremio IMDb IDs (`tt...`) to TMDB IDs |
-| `WEB_PLAYER_URL` | `https://moviepundit.netlify.app` | Base URL for fallback `externalUrl` links |
 | `STREAM_EXTRACTOR_URL` | *(unset)* | Optional HTTPS endpoint returning `{ streams: [{ url, quality, source, headers }] }` for custom/self-hosted extraction |
 
-## Deploying for Remote Devices
-
-Stremio requires **HTTPS** to install addons on phones/TVs. Deploy `stremio-addon/` to any Node host with HTTPS (e.g., **Render**, **Railway**, **Fly.io**, or a VPS with Caddy/Nginx):
-
-- Build command: *(none needed — zero deps)*
-- Start command: `node server.js`
-- Install URL in Stremio: `https://<your-domain>/manifest.json`
+> **Note:** Because embed providers frequently block or obfuscate requests from cloud/datacenter IPs (including Netlify Functions), direct streams may return empty (`{ "streams": [] }`) unless a compatible `STREAM_EXTRACTOR_URL` is configured or the addon runs on a residential IP.
