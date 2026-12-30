@@ -1,0 +1,13 @@
+{
+  "name": "moviepundit-stremio-addon",
+  "version": "1.0.0",
+  "description": "MoviePundit Stremio addon combining best-effort direct HLS/MP4 stream extraction with guaranteed web player fallback links.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
