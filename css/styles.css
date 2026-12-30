@@ -2580,3 +2580,107 @@ body.ui-stremio .stremio-streams-panel {
     height: 30px;
   }
 }
+
+/* ==========================================================================
+   Dedicated Title Detail Page (#/title/movie/:id & #/title/tv/:id)
+   ========================================================================== */
+
+.detail-page {
+  min-height: calc(100vh - var(--header-h));
+  padding-top: var(--header-h);
+}
+
+.detail-page-loading {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.detail-page-hero {
+  position: relative;
+  min-height: clamp(300px, 44vh, 460px);
+  padding: 28px clamp(18px, 4vw, 48px) 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  background-size: cover;
+  background-position: center 22%;
+}
+
+.detail-page-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 10, 14, 0.55) 0%,
+    rgba(10, 10, 14, 0.35) 35%,
+    rgba(10, 10, 14, 0.94) 88%,
+    var(--bg) 100%
+  );
+}
+
+body.ui-stremio .detail-page-hero::before {
+  background: linear-gradient(
+    180deg,
+    rgba(12, 11, 20, 0.5) 0%,
+    rgba(12, 11, 20, 0.32) 35%,
+    rgba(15, 11, 30, 0.92) 86%,
+    #130e27 100%
+  );
+}
+
+.detail-back-btn {
+  position: relative;
+  z-index: 2;
+  background: rgba(12, 11, 20, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+}
+
+.detail-back-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.detail-page-hero .detail-hero-inner {
+  position: relative;
+  z-index: 2;
+  max-width: 780px;
+}
+
+.detail-page-body {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 24px clamp(18px, 4vw, 48px) 64px;
+}
+
+body.ui-stremio .detail-page-body {
+  padding: 28px clamp(18px, 4vw, 48px) 64px;
+}
+
+.detail-main {
+  min-width: 0;
+}
+
+.detail-page-body .cast-strip {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 780px) {
+  body.ui-stremio .detail-body,
+  .detail-page-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-page-hero {
+    min-height: 260px;
+    padding: 18px 16px 24px;
+  }
+
+  .detail-page-body {
+    padding: 18px 16px 48px;
+  }
+}
