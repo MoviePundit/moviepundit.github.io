@@ -138,6 +138,7 @@
       customTmdbApiKey: (saved.tmdbApiKey || '').trim(),
       customTmdbBaseUrl: (saved.tmdbBaseUrl || '').trim().replace(/\/+$/, ''),
       adShieldEnabled: typeof saved.adShieldEnabled === 'boolean' ? saved.adShieldEnabled : false,
+      uiMode: saved.uiMode === 'stremio' ? 'stremio' : 'classic',
       defaultProviderId,
       providers,
     };
