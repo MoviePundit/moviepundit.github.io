@@ -605,16 +605,29 @@
     items.forEach((item) => grid.appendChild(createMediaCard(item)));
   }
 
-  // Detail Modal
-  async function openDetailModal(type, id) {
-    const modal = $('detailModal');
-    const body = $('detailModalBody');
-    modal.hidden = false;
-    document.body.style.overflow = 'hidden';
-    body.innerHTML = `<div style="padding:80px;display:flex;justify-content:center;"><div class="spinner"></div></div>`;
+  // Detail Page
+  let activeDetailKey = '';
+
+  function getDetailHref(type, id) {
+    return `#/title/${type}/${id}`;
+  }
+
+  function openDetailModal(type, id) {
+    window.location.hash = getDetailHref(type, id);
+  }
+
+  async function loadDetailPage(type, id) {
+    const body = $('detailPageBody');
+    if (!body) return;
+    const reqKey = `${type}:${id}`;
+    activeDetailKey = reqKey;
+
+    body.innerHTML = `<div class="detail-page-loading"><div class="spinner"></div></div>`;
 
     try {
       const d = await window.MPApi.getDetails(type, id);
+      if (activeDetailKey !== reqKey) return;
+
       const title = window.MPApi.getTitle(d);
       const year = window.MPApi.getYear(d);
       const backdrop = window.MPApi.imageUrl(d.backdrop_path, 'w1280');
@@ -622,13 +635,23 @@
       const trailer = (d.videos?.results || []).find(
         (v) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser')
       );
-      const cast = (d.credits?.cast || []).slice(0, 10);
+      const cast = (d.credits?.cast || []).slice(0, 12);
       const genres = (d.genres || [])
         .map((g) => `<span class="genre-tag">${window.MPApi.escapeHtml(g.name)}</span>`)
         .join('');
+      const enabledProviders = window.MPConfig.getSettings().providers.filter((p) => p.enabled);
+
+      document.title = `${title} — MoviePundit`;
 
       body.innerHTML = `
-        <div class="detail-hero" style="${backdrop ? `background-image:url('${backdrop}')` : ''}">
+        <div class="detail-hero detail-page-hero" style="${backdrop ? `background-image:url('${backdrop}')` : ''}">
+          <button class="btn btn-ghost btn-sm detail-back-btn" id="detailBackBtn" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+            Back
+          </button>
           <div class="detail-hero-inner">
             <h2>${window.MPApi.escapeHtml(title)}</h2>
             ${d.tagline ? `<p class="detail-tagline">"${window.MPApi.escapeHtml(d.tagline)}"</p>` : ''}
@@ -644,7 +667,7 @@
             </div>
           </div>
         </div>
-        <div class="detail-body">
+        <div class="detail-body detail-page-body">
           <div class="detail-main">
             <div class="detail-meta-row">
               ${d.vote_average ? `<span class="hero-rating">★ ${d.vote_average.toFixed(1)}</span>` : ''}
@@ -682,10 +705,9 @@
           <aside class="stremio-streams-panel" aria-label="Available Streams">
             <div class="stremio-streams-header">
               <span>Streams</span>
-              <span>${window.MPConfig.getSettings().providers.filter((p) => p.enabled).length} servers</span>
+              <span>${enabledProviders.length} servers</span>
             </div>
-            ${window.MPConfig.getSettings()
-              .providers.filter((p) => p.enabled)
+            ${enabledProviders
               .map(
                 (p) => `
               <a href="${getWatchHref(type, d.id)}" class="stremio-stream-item" data-provider-id="${p.id}">
@@ -701,16 +723,20 @@
         </div>
       `;
 
-      $('detailPlayBtn').addEventListener('click', closeDetailModal);
+      $('detailBackBtn')?.addEventListener('click', () => {
+        if (window.history.length > 1) window.history.back();
+        else window.location.hash = '#/';
+      });
+
       body.querySelectorAll('.stremio-stream-item').forEach((link) => {
         link.addEventListener('click', () => {
           try {
             sessionStorage.setItem('mp_selected_provider', link.dataset.providerId || '');
           } catch {}
-          closeDetailModal();
         });
       });
-      $('detailSaveBtn').addEventListener('click', () => {
+
+      $('detailSaveBtn')?.addEventListener('click', () => {
         const nowSaved = window.MPConfig.toggleWatchlist({ ...d, media_type: type });
         const btn = $('detailSaveBtn');
         btn.classList.toggle('btn-saved', nowSaved);
@@ -720,16 +746,12 @@
       });
 
       if (trailer) {
-        $('detailTrailerBtn').addEventListener('click', () => openTrailerModal(title, trailer.key));
+        $('detailTrailerBtn')?.addEventListener('click', () => openTrailerModal(title, trailer.key));
       }
     } catch {
-      body.innerHTML = `<div class="empty-state"><h2>Could not load details</h2><p>Please try again in a moment.</p></div>`;
+      if (activeDetailKey !== reqKey) return;
+      body.innerHTML = `<div class="empty-state" style="padding:120px 24px;"><h2>Could not load details</h2><p>Please try again in a moment.</p><a href="#/" class="btn btn-primary" style="margin-top:16px;">Back to Home</a></div>`;
     }
-  }
-
-  function closeDetailModal() {
-    $('detailModal').hidden = true;
-    document.body.style.overflow = '';
   }
 
   function openTrailerModal(title, youtubeKey) {
@@ -1035,6 +1057,7 @@
   function handleRoute() {
     const hash = window.location.hash || '#/';
     const watchMatch = hash.match(/^#\/watch\/(movie|tv)\/(\d+)(?:\/(\d+)\/(\d+))?/);
+    const detailMatch = hash.match(/^#\/title\/(movie|tv)\/(\d+)/);
 
     if (watchMatch) {
       const [, type, id, season, episode] = watchMatch;
@@ -1045,6 +1068,14 @@
     }
 
     window.MPPlayer.close();
+
+    if (detailMatch) {
+      const [, type, id] = detailMatch;
+      showView('detail');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      loadDetailPage(type, id);
+      return;
+    }
 
     if (hash.startsWith('#/movies')) {
       document.title = 'Movies — MoviePundit';
@@ -1098,12 +1129,6 @@
     $('searchSortSelect')?.addEventListener('change', (e) => {
       lastSearchSort = e.target.value;
       if (lastSearchItems.length) renderSearchResults();
-    });
-
-    // Detail Modal
-    $('closeDetailBtn').addEventListener('click', closeDetailModal);
-    $('detailModal').addEventListener('click', (e) => {
-      if (e.target === $('detailModal')) closeDetailModal();
     });
 
     // Trailer Modal
@@ -1201,7 +1226,6 @@
         if (!$('trailerModal').hidden) closeTrailerModal();
         else if (!$('searchModal').hidden) closeSearchModal();
         else if (!$('settingsModal').hidden) closeSettingsModal();
-        else if (!$('detailModal').hidden) closeDetailModal();
       } else if (
         (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) &&
         !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
