@@ -2210,16 +2210,11 @@ body.ui-stremio .shelf-title {
   color: rgba(255, 255, 255, 0.92);
 }
 
-/* Stremio Frosted Pill Search Trigger in Header */
+/* Stremio Frosted Pill Search Trigger (layout scoped to desktop below) */
 body.ui-stremio .search-trigger {
-  flex: 1 1 320px;
-  max-width: 480px;
-  height: 40px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 0 16px;
-  justify-content: flex-start;
   color: rgba(255, 255, 255, 0.72);
 }
 
@@ -2227,17 +2222,6 @@ body.ui-stremio .search-trigger:hover {
   background: rgba(255, 255, 255, 0.11);
   border-color: rgba(255, 255, 255, 0.25);
   color: #fff;
-}
-
-body.ui-stremio .header-actions {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-body.ui-stremio .header-actions .ui-mode-pill {
-  margin-left: auto;
 }
 
 /* Stremio Borderless 2:3 Poster Cards */
@@ -2391,6 +2375,23 @@ body.ui-stremio .card-rating {
     padding: 0 28px;
   }
 
+  body.ui-stremio .header-actions {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  body.ui-stremio .search-trigger {
+    order: -1;
+    margin-right: auto;
+    flex: 0 1 420px;
+    max-width: 480px;
+    height: 40px;
+    padding: 0 16px;
+    justify-content: flex-start;
+  }
+
   body.ui-stremio main,
   body.ui-stremio footer {
     margin-left: 88px;
@@ -2422,7 +2423,8 @@ body.ui-stremio .filter-pill.is-active {
 body.ui-stremio .detail-modal-panel {
   max-width: 1160px;
   border-radius: 18px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   background: linear-gradient(135deg, #1b1334 0%, #0d0b17 65%);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 32px 80px rgba(0, 0, 0, 0.8);
@@ -2535,14 +2537,46 @@ body.ui-stremio .stremio-streams-panel {
     padding: 18px;
   }
 
-  .ui-mode-pill {
-    padding: 0 10px;
-    font-size: 0.72rem;
-    height: 32px;
+  .header-inner {
+    padding: 0 12px;
+    gap: 8px;
   }
 
+  .header-actions {
+    gap: 6px;
+  }
+
+  .ui-mode-pill {
+    padding: 0 9px;
+    font-size: 0.72rem;
+    height: 32px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .search-trigger,
   body.ui-stremio .search-trigger {
-    flex: 1 1 auto;
-    max-width: none;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    flex: 0 0 36px;
+    justify-content: center;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-name {
+    font-size: 0.96rem;
+  }
+
+  .brand-logo-wrap {
+    width: 30px;
+    height: 30px;
   }
 }
