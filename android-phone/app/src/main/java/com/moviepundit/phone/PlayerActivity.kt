@@ -165,8 +165,13 @@ class PlayerActivity : AppCompatActivity() {
         episode = intent.getIntExtra("episode", 1)
         adBlockMode = Store.getAdBlockMode(this)
         providers = Store.getEnabledProviders(this)
+        val requestedIdx = intent.getIntExtra("providerIndex", -1)
         val defaultId = Store.getDefaultProviderId(this)
-        activeProviderIndex = providers.indexOfFirst { it.id == defaultId }.coerceAtLeast(0)
+        activeProviderIndex = if (requestedIdx in providers.indices) {
+            requestedIdx
+        } else {
+            providers.indexOfFirst { it.id == defaultId }.coerceAtLeast(0)
+        }
 
         setupWebView()
         setupHudButtons()
