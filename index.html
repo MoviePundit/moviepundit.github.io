@@ -44,6 +44,11 @@
       </nav>
 
       <div class="header-actions">
+        <button class="ui-mode-pill" id="uiModeToggleBtn" type="button" aria-pressed="false" title="Switch between Classic UI and Stremio-style UI">
+          <span class="ui-mode-dot" aria-hidden="true"></span>
+          <span id="uiModeLabel">Stremio UI</span>
+        </button>
+
         <button class="search-trigger" id="openSearchBtn" type="button" aria-label="Search movies and TV shows">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="8"></circle>
@@ -78,6 +83,55 @@
       <a href="#/watchlist" class="mobile-nav-link" data-nav="watchlist">Watchlist</a>
     </nav>
   </header>
+
+  <!-- Stremio-style slim left sidebar rail (visible only in Stremio UI mode) -->
+  <aside class="stremio-rail" id="stremioRail" aria-label="Stremio Navigation">
+    <a href="#/" class="rail-brand" aria-label="MoviePundit Board">
+      <img src="assets/MoviePunditLogo.jpeg" alt="" width="34" height="34">
+    </a>
+    <nav class="rail-nav">
+      <a href="#/" class="rail-item" data-nav="home" title="Board">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1z"></path>
+        </svg>
+        <span>Board</span>
+      </a>
+      <a href="#/movies" class="rail-item" data-nav="movies" title="Discover Movies">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <polygon points="10 8 16 12 10 16 10 8"></polygon>
+        </svg>
+        <span>Discover</span>
+      </a>
+      <a href="#/tv" class="rail-item" data-nav="tv" title="Series">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+          <polyline points="17 2 12 7 7 2"></polyline>
+        </svg>
+        <span>Series</span>
+      </a>
+      <a href="#/watchlist" class="rail-item" data-nav="watchlist" title="Library">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Library</span>
+      </a>
+      <button type="button" class="rail-item" id="railSearchBtn" title="Search">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span>Search</span>
+      </button>
+    </nav>
+    <button type="button" class="rail-item rail-bottom" id="railSettingsBtn" title="Settings & Servers">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span>Settings</span>
+    </button>
+  </aside>
 
   <!-- Main Content -->
   <main id="appMain">

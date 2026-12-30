@@ -31,6 +31,15 @@
     const providers = getEnabledProviders();
     const found = providers.find((p) => p.id === state.providerId);
     if (found) return found;
+    let picked = '';
+    try {
+      picked = sessionStorage.getItem('mp_selected_provider') || '';
+      if (picked) sessionStorage.removeItem('mp_selected_provider');
+    } catch {}
+    if (picked) {
+      const pickedProvider = providers.find((p) => p.id === picked);
+      if (pickedProvider) return pickedProvider;
+    }
     const settings = window.MPConfig.getSettings();
     return providers.find((p) => p.id === settings.defaultProviderId) || providers[0];
   }

@@ -645,41 +645,71 @@
           </div>
         </div>
         <div class="detail-body">
-          <div class="detail-meta-row">
-            ${d.vote_average ? `<span class="hero-rating">★ ${d.vote_average.toFixed(1)}</span>` : ''}
-            ${year ? `<span>${year}</span>` : ''}
-            ${type === 'movie' && d.runtime ? `<span>${window.MPApi.formatRuntime(d.runtime)}</span>` : ''}
-            ${type === 'tv' && d.number_of_seasons ? `<span>${d.number_of_seasons} Seasons</span>` : ''}
-            ${genres}
+          <div class="detail-main">
+            <div class="detail-meta-row">
+              ${d.vote_average ? `<span class="hero-rating">★ ${d.vote_average.toFixed(1)}</span>` : ''}
+              ${year ? `<span>${year}</span>` : ''}
+              ${type === 'movie' && d.runtime ? `<span>${window.MPApi.formatRuntime(d.runtime)}</span>` : ''}
+              ${type === 'tv' && d.number_of_seasons ? `<span>${d.number_of_seasons} Seasons</span>` : ''}
+              ${genres}
+            </div>
+            <p class="detail-overview">${window.MPApi.escapeHtml(d.overview || 'No synopsis available.')}</p>
+            ${
+              cast.length
+                ? `
+              <h3 class="detail-section-title">Top Cast</h3>
+              <div class="cast-strip">
+                ${cast
+                  .map((c) => {
+                    const avatar = window.MPApi.imageUrl(c.profile_path, 'w185');
+                    return `
+                      <div class="cast-item">
+                        ${
+                          avatar
+                            ? `<img src="${avatar}" alt="" class="cast-avatar" loading="lazy">`
+                            : `<div class="cast-avatar" style="display:flex;align-items:center;justify-content:center;color:var(--ink-muted);font-weight:700;">${window.MPApi.escapeHtml(c.name.slice(0, 1))}</div>`
+                        }
+                        <p class="cast-name">${window.MPApi.escapeHtml(c.name)}</p>
+                        <p class="cast-role">${window.MPApi.escapeHtml(c.character || '')}</p>
+                      </div>`;
+                  })
+                  .join('')}
+              </div>`
+                : ''
+            }
           </div>
-          <p class="detail-overview">${window.MPApi.escapeHtml(d.overview || 'No synopsis available.')}</p>
-          ${
-            cast.length
-              ? `
-            <h3 class="detail-section-title">Top Cast</h3>
-            <div class="cast-strip">
-              ${cast
-                .map((c) => {
-                  const avatar = window.MPApi.imageUrl(c.profile_path, 'w185');
-                  return `
-                    <div class="cast-item">
-                      ${
-                        avatar
-                          ? `<img src="${avatar}" alt="" class="cast-avatar" loading="lazy">`
-                          : `<div class="cast-avatar" style="display:flex;align-items:center;justify-content:center;color:var(--ink-muted);font-weight:700;">${window.MPApi.escapeHtml(c.name.slice(0, 1))}</div>`
-                      }
-                      <p class="cast-name">${window.MPApi.escapeHtml(c.name)}</p>
-                      <p class="cast-role">${window.MPApi.escapeHtml(c.character || '')}</p>
-                    </div>`;
-                })
-                .join('')}
-            </div>`
-              : ''
-          }
+
+          <aside class="stremio-streams-panel" aria-label="Available Streams">
+            <div class="stremio-streams-header">
+              <span>Streams</span>
+              <span>${window.MPConfig.getSettings().providers.filter((p) => p.enabled).length} servers</span>
+            </div>
+            ${window.MPConfig.getSettings()
+              .providers.filter((p) => p.enabled)
+              .map(
+                (p) => `
+              <a href="${getWatchHref(type, d.id)}" class="stremio-stream-item" data-provider-id="${p.id}">
+                <div>
+                  <div class="stremio-stream-name">MoviePundit · ${window.MPApi.escapeHtml(p.name)}</div>
+                  <div class="stremio-stream-sub">${window.MPApi.escapeHtml(p.description || 'Tap to stream')}</div>
+                </div>
+                <span class="stremio-stream-tag">${window.MPApi.escapeHtml(p.tag || 'HD')}</span>
+              </a>`
+              )
+              .join('')}
+          </aside>
         </div>
       `;
 
       $('detailPlayBtn').addEventListener('click', closeDetailModal);
+      body.querySelectorAll('.stremio-stream-item').forEach((link) => {
+        link.addEventListener('click', () => {
+          try {
+            sessionStorage.setItem('mp_selected_provider', link.dataset.providerId || '');
+          } catch {}
+          closeDetailModal();
+        });
+      });
       $('detailSaveBtn').addEventListener('click', () => {
         const nowSaved = window.MPConfig.toggleWatchlist({ ...d, media_type: type });
         const btn = $('detailSaveBtn');
@@ -867,6 +897,15 @@
 
     body.innerHTML = `
       <div class="settings-group">
+        <h3>Interface Layout</h3>
+        <p>Switch anytime between Classic cinema layout and Stremio-style board + stream list.</p>
+        <select class="select-control" id="settingUiMode" style="width:100%;">
+          <option value="classic" ${s.uiMode !== 'stremio' ? 'selected' : ''}>Classic UI (Cinema Red)</option>
+          <option value="stremio" ${s.uiMode === 'stremio' ? 'selected' : ''}>Stremio-Style UI (Violet Sidebar + Stream List)</option>
+        </select>
+      </div>
+
+      <div class="settings-group">
         <h3>Default Streaming Server</h3>
         <p>Used first when you open any movie or TV episode.</p>
         <select class="select-control" id="settingDefaultProvider" style="width:100%;">
@@ -935,12 +974,15 @@
         return;
       }
 
+      const selectedUiMode = $('settingUiMode')?.value === 'stremio' ? 'stremio' : 'classic';
       window.MPConfig.saveSettings({
+        uiMode: selectedUiMode,
         defaultProviderId: $('settingDefaultProvider').value,
         tmdbApiKey: $('settingTmdbKey').value.trim(),
         tmdbBaseUrl: $('settingTmdbBaseUrl').value.trim(),
         providerOverrides: overrides,
       });
+      if (window.__mpApplyUiMode) window.__mpApplyUiMode(selectedUiMode, false);
       window.MPApi.clearCache();
       window.MPPlayer.refreshProviders();
       state.homeLoaded = false;
@@ -953,6 +995,7 @@
 
     $('resetSettingsBtn').addEventListener('click', () => {
       window.MPConfig.resetSettings();
+      if (window.__mpApplyUiMode) window.__mpApplyUiMode('classic', false);
       window.MPApi.clearCache();
       window.MPPlayer.refreshProviders();
       state.homeLoaded = false;
@@ -1167,6 +1210,29 @@
         openSearchModal();
       }
     });
+
+    function applyUiMode(mode, showToast = false) {
+      const isStremio = mode === 'stremio';
+      document.body.classList.toggle('ui-stremio', isStremio);
+      const btn = $('uiModeToggleBtn');
+      const label = $('uiModeLabel');
+      if (btn) btn.setAttribute('aria-pressed', String(isStremio));
+      if (label) label.textContent = isStremio ? 'Classic UI' : 'Stremio UI';
+      if (showToast) {
+        toast(isStremio ? 'Switched to Stremio-style UI' : 'Switched to Classic UI');
+      }
+    }
+
+    window.__mpApplyUiMode = applyUiMode;
+    applyUiMode(window.MPConfig.getSettings().uiMode, false);
+
+    $('uiModeToggleBtn')?.addEventListener('click', () => {
+      const next = document.body.classList.contains('ui-stremio') ? 'classic' : 'stremio';
+      window.MPConfig.saveSettings({ uiMode: next });
+      applyUiMode(next, true);
+    });
+    $('railSearchBtn')?.addEventListener('click', openSearchModal);
+    $('railSettingsBtn')?.addEventListener('click', openSettingsModal);
 
     initApkInstallBanner();
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
